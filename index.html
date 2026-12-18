@@ -13,6 +13,9 @@
       --bg-elevated: #121a26;
       --bg-input: #080d14;
       --bg-hover: #182232;
+      --bg-topbar: rgba(6, 9, 14, 0.94);
+      --bg-brand: linear-gradient(145deg, #122136, #0a121e);
+      --bg-vsd: #070b12;
       --border-subtle: #1e2a3b;
       --border-strong: #2d3e56;
       --border-focus: #38bdf8;
@@ -43,6 +46,53 @@
       --touch-min: 46px;
     }
 
+    [data-theme="light"] {
+      --bg-base: #eef2f7;
+      --bg-panel: #ffffff;
+      --bg-elevated: #f8fafc;
+      --bg-input: #f1f5f9;
+      --bg-hover: #e2e8f0;
+      --bg-topbar: rgba(255, 255, 255, 0.94);
+      --bg-brand: linear-gradient(145deg, #e2e8f0, #f8fafc);
+      --bg-vsd: #f8fafc;
+      --border-subtle: #dbe3ee;
+      --border-strong: #b8c5d6;
+      --border-focus: #0284c7;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --efis-cyan: #0284c7;
+      --efis-magenta: #a21caf;
+      --efis-cyan-dim: rgba(2, 132, 199, 0.12);
+      --efis-green: #16a34a;
+      --efis-green-bright: #15803d;
+      --efis-green-dim: rgba(22, 163, 74, 0.12);
+      --efis-amber: #d97706;
+      --efis-amber-bright: #b45309;
+      --efis-amber-dim: rgba(217, 119, 6, 0.13);
+      --efis-red: #dc2626;
+      --efis-red-bright: #b91c1c;
+      --efis-red-dim: rgba(220, 38, 38, 0.12);
+    }
+
+    [data-theme="light"] .anchor-computed-label {
+      color: #166534;
+    }
+
+    [data-theme="light"] .alert-box.red {
+      color: #7f1d1d;
+    }
+
+    [data-theme="light"] .alert-box.amber {
+      color: #78350f;
+    }
+
+    [data-theme="light"] .alert-text strong {
+      color: #0f172a;
+    }
+
     *, *::before, *::after {
       box-sizing: border-box;
     }
@@ -64,7 +114,7 @@
       position: sticky;
       top: 0;
       z-index: 50;
-      background: rgba(6, 9, 14, 0.94);
+      background: var(--bg-topbar);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border-subtle);
       padding: 10px 16px;
@@ -90,7 +140,7 @@
       width: 34px;
       height: 34px;
       border-radius: 8px;
-      background: linear-gradient(145deg, #122136, #0a121e);
+      background: var(--bg-brand);
       border: 1px solid var(--border-strong);
       display: grid;
       place-items: center;
@@ -129,6 +179,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
     }
 
     .status-chip {
@@ -158,12 +209,25 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .btn:hover {
       background: rgba(245, 158, 11, 0.18);
       border-color: var(--efis-amber-bright);
+    }
+
+    .btn-theme {
+      border-color: var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .btn-theme:hover {
+      background: var(--bg-hover);
+      border-color: var(--efis-cyan);
+      color: var(--efis-cyan);
     }
 
     .btn:active {
@@ -620,7 +684,7 @@
     /* Vertical Situation Display (SVG) */
     .vsd-wrap {
       padding: 12px 14px 12px;
-      background: #070b12;
+      background: var(--bg-vsd);
     }
 
     .vsd-legend {
@@ -721,6 +785,7 @@
       </div>
       <div class="topbar-actions">
         <span class="status-chip" id="saveStatus">OFFLINE • AUTO-SAVED</span>
+        <button type="button" class="btn btn-theme" id="btnThemeToggle" aria-label="Toggle light or dark mode">Light Mode</button>
         <button type="button" class="btn" id="btnResetDefaults">Reset Defaults</button>
       </div>
     </div>
@@ -782,7 +847,7 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="chartedAlt">Charted Alt at Fix</label>
+                <label for="chartedAlt">Chart Alt</label>
                 <span class="field-hint">0 = NONE</span>
               </div>
               <div class="input-wrap" id="wrapCharted">
@@ -810,16 +875,6 @@
               <div class="input-wrap">
                 <input type="number" id="decelRate" value="10" step="1" min="3" max="30" inputmode="numeric" />
                 <span class="input-unit">KT/NM</span>
-              </div>
-            </div>
-
-            <div class="field span-2">
-              <div class="field-label-row">
-                <label>Anchor Altitude Calculation Mode</label>
-              </div>
-              <div class="seg-toggle" role="group" aria-label="Anchor Mode">
-                <button type="button" id="modeExactBtn" class="active">Exact 3° Geometric</button>
-                <button type="button" id="mode3to1Btn">3:1 Rule</button>
               </div>
             </div>
           </div>
@@ -1094,12 +1149,12 @@
       const ON_PROFILE_FT = 150; // ± tolerance shown as ON PROFILE
 
       const DEFAULT_STATE = {
+        theme: 'dark',       // 'dark' | 'light'
         wptName: 'ADMUS',
         fixDist: 15.0,
         thrElev: 0,
         tch: 50,
         chartedAlt: 0,       // 0 = no charted constraint entered
-        anchorMode: 'exact', // 'exact' (318.4) | '3to1' (300)
         cruiseAlt: 35000,
         cruiseWind: 0,       // + Headwind, - Tailwind (at cruise level)
         surfWind: 0,         // + Headwind, - Tailwind (at threshold)
@@ -1133,6 +1188,8 @@
             }
             delete merged.transAlt;
             delete merged.decelBuffer;
+            delete merged.anchorMode;
+            if (merged.theme !== 'light' && merged.theme !== 'dark') merged.theme = 'dark';
             // Migrate immediate-calc distance to waypoint -> distance to runway
             if (saved.imRwyDist === undefined && typeof saved.imDist === 'number') {
               merged.imRwyDist = saved.imDist + (Number(merged.fixDist) || 0);
@@ -1152,6 +1209,7 @@
           }
           delete migrated.windComp;
           delete migrated.decelBuffer;
+          delete migrated.anchorMode;
           return migrated;
         } catch (e) {
           return cloneDefaults();
@@ -1235,15 +1293,12 @@
         const isaDevC = surfTemp - isaSurfC;
         const tempFactor = Math.max(0.70, Math.min(1.30, 1 + 0.004 * isaDevC));
 
-        // 2. Anchor Crossing Altitude at Waypoint
-        //    exact: true height on a 3° path = d × 318.4 + TCH, converted to indicated
-        //           altitude (indicated height = true height / tempFactor).
-        //    3to1:  d × 300 (deliberately below the GS, intercept from below), no temp correction.
-        const ftPerNm = s.anchorMode === 'exact' ? 318.4 : 300;
-        const isaGsHeight = s.anchorMode === 'exact' ? fixDist * ftPerNm + tch : fixDist * ftPerNm;
-        const gsIndicatedAlt = s.anchorMode === 'exact'
-          ? Math.round(thrElev + isaGsHeight / tempFactor)
-          : Math.round(thrElev + isaGsHeight);
+        // 2. Anchor Crossing Altitude at Waypoint (Exact 3° Geometric)
+        //    True height on a 3° path = d × 318.4 + TCH, converted to indicated
+        //    altitude (indicated height = true height / tempFactor).
+        const ftPerNm = 318.4;
+        const isaGsHeight = fixDist * ftPerNm + tch;
+        const gsIndicatedAlt = Math.round(thrElev + isaGsHeight / tempFactor);
         const tempCorrFt = gsIndicatedAlt - Math.round(thrElev + isaGsHeight);
 
         //    Charted minimum: cold-corrected below ISA, never reduced when warm.
@@ -1475,7 +1530,6 @@
           decel10kNeeded,
           preFixDecelAirNm,
           tch,
-          anchorMode: s.anchorMode,
           chartedAlt,
           chartedGoverns,
           gsIndicatedAlt,
@@ -1510,7 +1564,7 @@
       // computed segments (same path as drawn on the VSD).
       // Altitude over the threshold on the final segment (same line as drawn on the VSD)
       function thrPathAlt(r) {
-        return r.anchorMode === 'exact' ? r.thrElev + r.tch / r.tempFactor : r.thrElev;
+        return r.thrElev + r.tch / r.tempFactor;
       }
 
       function profileAltAt(r, distFromThrNm) {
@@ -1579,6 +1633,41 @@
       function renderVsd(r) {
         const svg = document.getElementById('vsdSvg');
         lastVsdResult = r;
+        const isLight = state.theme === 'light';
+        const pal = isLight ? {
+          bg: '#f8fafc',
+          boxBg: '#ffffff',
+          halo: '#f8fafc',
+          dotStroke: '#ffffff',
+          grid: '#e2e8f0',
+          axis: '#94a3b8',
+          axisText: '#475569',
+          refLine: '#64748b',
+          cyan: '#0284c7',
+          green: '#15803d',
+          amber: '#d97706',
+          violet: '#7c3aed',
+          magenta: '#a21caf',
+          red: '#dc2626',
+          rwy: '#0f172a'
+        } : {
+          bg: '#070b12',
+          boxBg: '#0c121b',
+          halo: '#070b12',
+          dotStroke: '#06090e',
+          grid: '#152030',
+          axis: '#2d3e56',
+          axisText: '#64748b',
+          refLine: '#94a3b8',
+          cyan: '#38bdf8',
+          green: '#4ade80',
+          amber: '#fbbf24',
+          violet: '#a78bfa',
+          magenta: '#e879f9',
+          red: '#f87171',
+          rwy: '#f1f5f9'
+        };
+
         const W = 960;
         const cw = svg.clientWidth, ch = svg.clientHeight;
         const H = cw > 0 && ch > 0 ? Math.round(Math.max(330, Math.min(900, W * ch / cw))) : 390;
@@ -1592,8 +1681,8 @@
 
         if (!r.valid) {
           svg.innerHTML = `
-            <rect x="0" y="0" width="${W}" height="${H}" fill="#070b12" rx="6"/>
-            <text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#f87171" font-family="ui-monospace, monospace" font-size="15" font-weight="700">
+            <rect x="0" y="0" width="${W}" height="${H}" fill="${pal.bg}" rx="6"/>
+            <text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="${pal.red}" font-family="ui-monospace, monospace" font-size="15" font-weight="700">
               CRUISE ALTITUDE MUST EXCEED ${r.wpt} CROSSING ALTITUDE (${r.targetAlt.toLocaleString()} FT)
             </text>`;
           return;
@@ -1619,24 +1708,24 @@
         out.push(`
           <defs>
             <linearGradient id="cyanArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.18"/>
-              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01"/>
+              <stop offset="0%" stop-color="${pal.cyan}" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="${pal.cyan}" stop-opacity="0.01"/>
             </linearGradient>
             <linearGradient id="greenArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#4ade80" stop-opacity="0.24"/>
-              <stop offset="100%" stop-color="#4ade80" stop-opacity="0.02"/>
+              <stop offset="0%" stop-color="${pal.green}" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="${pal.green}" stop-opacity="0.02"/>
             </linearGradient>
           </defs>
-          <rect x="0" y="0" width="${W}" height="${H}" fill="#070b12" rx="6"/>
+          <rect x="0" y="0" width="${W}" height="${H}" fill="${pal.bg}" rx="6"/>
         `);
 
         // Horizontal Altitude Gridlines (FL format at/above 10,000 ft, feet below)
         for (let a = 0; a <= maxAlt; a += altStep) {
           const y = yOf(a);
           if (y < padT - 2 || y > H - padB + 2) continue;
-          out.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#152030" stroke-width="1"/>`);
+          out.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${pal.grid}" stroke-width="1"/>`);
           const lbl = a >= 10000 ? `FL${Math.round(a / 100)}` : `${a}`;
-          out.push(`<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-family="ui-monospace, monospace" font-size="11">${lbl}</text>`);
+          out.push(`<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${pal.axisText}" font-family="ui-monospace, monospace" font-size="11">${lbl}</text>`);
         }
 
         // Vertical Distance Gridlines (every 10 NM, or 20 NM if > 170 NM)
@@ -1644,27 +1733,27 @@
         for (let d = 0; d <= maxDist; d += distStep) {
           const x = xOf(d);
           if (x < padL - 2 || x > W - padR + 2) continue;
-          out.push(`<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="#152030" stroke-width="1"/>`);
-          out.push(`<text x="${x.toFixed(1)}" y="${H - padB + 18}" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="11">${d}</text>`);
+          out.push(`<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="${pal.grid}" stroke-width="1"/>`);
+          out.push(`<text x="${x.toFixed(1)}" y="${H - padB + 18}" text-anchor="middle" fill="${pal.axisText}" font-family="ui-monospace, monospace" font-size="11">${d}</text>`);
         }
 
         // Axes & X-axis title
-        out.push(`<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#2d3e56" stroke-width="1.5"/>`);
-        out.push(`<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#2d3e56" stroke-width="1.5"/>`);
-        out.push(`<text x="${padL + plotW / 2}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="11" font-weight="600">DISTANCE TO THRESHOLD (NM)</text>`);
+        out.push(`<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="${pal.axis}" stroke-width="1.5"/>`);
+        out.push(`<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="${pal.axis}" stroke-width="1.5"/>`);
+        out.push(`<text x="${padL + plotW / 2}" y="${H - 8}" text-anchor="middle" fill="${pal.refLine}" font-family="ui-monospace, monospace" font-size="11" font-weight="600">DISTANCE TO THRESHOLD (NM)</text>`);
 
         // 10,000 FT speed-limit horizontal dashed line
         if (r.has10kGate && r.spdLimit > 0) {
           const y10k = yOf(10000);
-          out.push(`<line x1="${padL}" y1="${y10k.toFixed(1)}" x2="${W - padR}" y2="${y10k.toFixed(1)}" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="1.1" stroke-dasharray="5 5"/>`);
-          out.push(`<text x="${padL + 8}" y="${(y10k - 6).toFixed(1)}" fill="#38bdf8" fill-opacity="0.9" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000 FT / ${r.spdLimit} KT LIMIT</text>`);
+          out.push(`<line x1="${padL}" y1="${y10k.toFixed(1)}" x2="${W - padR}" y2="${y10k.toFixed(1)}" stroke="${pal.cyan}" stroke-opacity="0.42" stroke-width="1.1" stroke-dasharray="5 5"/>`);
+          out.push(`<text x="${padL + 8}" y="${(y10k - 6).toFixed(1)}" fill="${pal.cyan}" fill-opacity="0.95" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000 FT / ${r.spdLimit} KT LIMIT</text>`);
         }
 
         // Transition Level (STD -> local QNH)
         if (r.qnhApplied && r.transLevelFt < maxAlt) {
           const yTl = yOf(r.transLevelFt);
-          out.push(`<line x1="${padL}" y1="${yTl.toFixed(1)}" x2="${W - padR}" y2="${yTl.toFixed(1)}" stroke="#a78bfa" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 4"/>`);
-          out.push(`<text x="${W - padR - 6}" y="${(yTl - 5).toFixed(1)}" text-anchor="end" fill="#a78bfa" fill-opacity="0.9" font-family="ui-monospace, monospace" font-size="10" font-weight="700">TL FL${String(r.transLevel).padStart(3, '0')} — SET QNH ${r.qnhHpa}</text>`);
+          out.push(`<line x1="${padL}" y1="${yTl.toFixed(1)}" x2="${W - padR}" y2="${yTl.toFixed(1)}" stroke="${pal.violet}" stroke-opacity="0.5" stroke-width="1" stroke-dasharray="2 4"/>`);
+          out.push(`<text x="${W - padR - 6}" y="${(yTl - 5).toFixed(1)}" text-anchor="end" fill="${pal.violet}" fill-opacity="0.95" font-family="ui-monospace, monospace" font-size="10" font-weight="700">TL FL${String(r.transLevel).padStart(3, '0')} — SET QNH ${r.qnhHpa}</text>`);
         }
 
         // Uncompensated 3° Reference Line (dashed slate from Fix up to Cruise)
@@ -1674,9 +1763,9 @@
         const fixY = yOf(r.targetAlt);
         out.push(`
           <line x1="${refTopX.toFixed(1)}" y1="${refTopY.toFixed(1)}" x2="${fixX.toFixed(1)}" y2="${fixY.toFixed(1)}"
-                stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="6 5" stroke-opacity="0.72"/>
+                stroke="${pal.refLine}" stroke-width="1.6" stroke-dasharray="6 5" stroke-opacity="0.75"/>
           <text x="${Math.min(W - padR - 4, refTopX + 18).toFixed(1)}" y="${(refTopY + 12).toFixed(1)}" text-anchor="start"
-                fill="#94a3b8" stroke="#070b12" stroke-width="4" paint-order="stroke" font-family="ui-monospace, monospace" font-size="10">3° REF (${refTopFromThrNm.toFixed(1)} NM)</text>
+                fill="${pal.refLine}" stroke="${pal.halo}" stroke-width="4" paint-order="stroke" font-family="ui-monospace, monospace" font-size="10">3° REF (${refTopFromThrNm.toFixed(1)} NM)</text>
         `);
 
         // Compensated Descent Path (Cruise lead-in -> TOD -> Target Fix)
@@ -1684,7 +1773,7 @@
         const todY = yOf(r.cruiseAlt);
         const leadInX = Math.max(padL, todX - 60);
 
-        out.push(`<line x1="${leadInX.toFixed(1)}" y1="${todY.toFixed(1)}" x2="${todX.toFixed(1)}" y2="${todY.toFixed(1)}" stroke="#38bdf8" stroke-width="2.2" stroke-opacity="0.55"/>`);
+        out.push(`<line x1="${leadInX.toFixed(1)}" y1="${todY.toFixed(1)}" x2="${todX.toFixed(1)}" y2="${todY.toFixed(1)}" stroke="${pal.cyan}" stroke-width="2.2" stroke-opacity="0.55"/>`);
 
         const pts = [[todX, todY]];
         for (const seg of r.segments) {
@@ -1695,7 +1784,7 @@
         const areaD = `${pathD} L${lastP[0].toFixed(1)},${(H - padB).toFixed(1)} L${todX.toFixed(1)},${(H - padB).toFixed(1)} Z`;
 
         out.push(`<path d="${areaD}" fill="url(#cyanArea)"/>`);
-        out.push(`<path d="${pathD}" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`);
+        out.push(`<path d="${pathD}" fill="none" stroke="${pal.cyan}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`);
 
         // Amber Decel Segments (10,000 ft decel & Pre-Fix Decel / Flap Gate)
         for (const seg of r.segments) {
@@ -1704,12 +1793,12 @@
             const y1 = yOf(seg.altStart);
             const x2 = xOf(seg.endDistFromThr);
             const y2 = yOf(seg.altEnd);
-            out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>`);
+            out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${pal.amber}" stroke-width="4" stroke-linecap="round"/>`);
 
             if (seg.type === 'decel10k') {
               // Cyan dot + label where the decel to the limit speed ends
-              out.push(`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4.2" fill="#38bdf8" stroke="#06090e" stroke-width="1.5"/>`);
-              out.push(`<text x="${(x2 - 8).toFixed(1)}" y="${(y2 + 15).toFixed(1)}" text-anchor="end" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000ft / ${r.vBelow10k}kt</text>`);
+              out.push(`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4.2" fill="${pal.cyan}" stroke="${pal.dotStroke}" stroke-width="1.5"/>`);
+              out.push(`<text x="${(x2 - 8).toFixed(1)}" y="${(y2 + 15).toFixed(1)}" text-anchor="end" fill="${pal.cyan}" stroke="${pal.halo}" stroke-width="3" paint-order="stroke" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000ft / ${r.vBelow10k}kt</text>`);
             }
           }
         }
@@ -1718,11 +1807,11 @@
         const thrX = xOf(0);
         const thrY = yOf(r.thrElev);
         out.push(`<polygon points="${fixX.toFixed(1)},${fixY.toFixed(1)} ${thrX.toFixed(1)},${thrY.toFixed(1)} ${thrX.toFixed(1)},${(H - padB).toFixed(1)} ${fixX.toFixed(1)},${(H - padB).toFixed(1)}" fill="url(#greenArea)"/>`);
-        out.push(`<line x1="${fixX.toFixed(1)}" y1="${fixY.toFixed(1)}" x2="${thrX.toFixed(1)}" y2="${thrY.toFixed(1)}" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>`);
+        out.push(`<line x1="${fixX.toFixed(1)}" y1="${fixY.toFixed(1)}" x2="${thrX.toFixed(1)}" y2="${thrY.toFixed(1)}" stroke="${pal.green}" stroke-width="3" stroke-linecap="round"/>`);
 
-        // Threshold Marker (Small white runway bar + green THR label)
-        out.push(`<rect x="${(thrX - 5).toFixed(1)}" y="${(thrY - 2).toFixed(1)}" width="12" height="4" fill="#f1f5f9" rx="1"/>`);
-        out.push(`<text x="${(thrX + 2).toFixed(1)}" y="${(thrY - 8).toFixed(1)}" text-anchor="end" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10" font-weight="700">THR</text>`);
+        // Threshold Marker (Small runway bar + green THR label)
+        out.push(`<rect x="${(thrX - 5).toFixed(1)}" y="${(thrY - 2).toFixed(1)}" width="12" height="4" fill="${pal.rwy}" rx="1"/>`);
+        out.push(`<text x="${(thrX + 2).toFixed(1)}" y="${(thrY - 8).toFixed(1)}" text-anchor="end" fill="${pal.green}" font-family="ui-monospace, monospace" font-size="10" font-weight="700">THR</text>`);
 
         // TOD Marker (Cyan diamond + rounded cyan-bordered callout box above)
         const todLabel = `TOD ${r.todFromThrNm.toFixed(1)} NM`;
@@ -1731,9 +1820,9 @@
         const todBoxY = Math.max(6, todY - 29);
         out.push(`
           <polygon points="${todX.toFixed(1)},${(todY - 6).toFixed(1)} ${(todX + 6).toFixed(1)},${todY.toFixed(1)} ${todX.toFixed(1)},${(todY + 6).toFixed(1)} ${(todX - 6).toFixed(1)},${todY.toFixed(1)}"
-                   fill="#38bdf8" stroke="#06090e" stroke-width="1.5"/>
-          <rect x="${todBoxX.toFixed(1)}" y="${todBoxY.toFixed(1)}" width="${todBoxW.toFixed(1)}" height="19" rx="4" fill="#0c121b" stroke="#38bdf8" stroke-width="1.2"/>
-          <text x="${(todBoxX + todBoxW / 2).toFixed(1)}" y="${(todBoxY + 13).toFixed(1)}" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="10" font-weight="700">${todLabel}</text>
+                   fill="${pal.cyan}" stroke="${pal.dotStroke}" stroke-width="1.5"/>
+          <rect x="${todBoxX.toFixed(1)}" y="${todBoxY.toFixed(1)}" width="${todBoxW.toFixed(1)}" height="19" rx="4" fill="${pal.boxBg}" stroke="${pal.cyan}" stroke-width="1.2"/>
+          <text x="${(todBoxX + todBoxW / 2).toFixed(1)}" y="${(todBoxY + 13).toFixed(1)}" text-anchor="middle" fill="${pal.cyan}" font-family="ui-monospace, monospace" font-size="10" font-weight="700">${todLabel}</text>
         `);
 
         // Target Fix Marker (Green circle + vertical dashed green drop line + rounded green-bordered callout box)
@@ -1742,10 +1831,10 @@
         const fixBoxX = Math.max(padL, Math.min(W - padR - fixBoxW, fixX - fixBoxW / 2));
         const fixBoxY = Math.max(padT + 2, fixY - 31);
         out.push(`
-          <line x1="${fixX.toFixed(1)}" y1="${(fixY + 6).toFixed(1)}" x2="${fixX.toFixed(1)}" y2="${(H - padB).toFixed(1)}" stroke="#4ade80" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="3 3"/>
-          <circle cx="${fixX.toFixed(1)}" cy="${fixY.toFixed(1)}" r="5.5" fill="#4ade80" stroke="#06090e" stroke-width="1.8"/>
-          <rect x="${fixBoxX.toFixed(1)}" y="${fixBoxY.toFixed(1)}" width="${fixBoxW.toFixed(1)}" height="19" rx="4" fill="#0c121b" stroke="#4ade80" stroke-width="1.2"/>
-          <text x="${(fixBoxX + fixBoxW / 2).toFixed(1)}" y="${(fixBoxY + 13).toFixed(1)}" text-anchor="middle" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10" font-weight="700">${fixLabel}</text>
+          <line x1="${fixX.toFixed(1)}" y1="${(fixY + 6).toFixed(1)}" x2="${fixX.toFixed(1)}" y2="${(H - padB).toFixed(1)}" stroke="${pal.green}" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <circle cx="${fixX.toFixed(1)}" cy="${fixY.toFixed(1)}" r="5.5" fill="${pal.green}" stroke="${pal.dotStroke}" stroke-width="1.8"/>
+          <rect x="${fixBoxX.toFixed(1)}" y="${fixBoxY.toFixed(1)}" width="${fixBoxW.toFixed(1)}" height="19" rx="4" fill="${pal.boxBg}" stroke="${pal.green}" stroke-width="1.2"/>
+          <text x="${(fixBoxX + fixBoxW / 2).toFixed(1)}" y="${(fixBoxY + 13).toFixed(1)}" text-anchor="middle" fill="${pal.green}" font-family="ui-monospace, monospace" font-size="10" font-weight="700">${fixLabel}</text>
         `);
 
         // Present position (Immediate Δ-Height inputs)
@@ -1755,9 +1844,9 @@
           if (pDist <= maxDist && im.alt <= maxAlt) {
             const px = xOf(pDist), py = yOf(im.alt);
             out.push(`
-              <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="none" stroke="#e879f9" stroke-width="2"/>
-              <line x1="${(px - 10).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(px + 10).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#e879f9" stroke-width="1.5"/>
-              <text x="${(px + 10).toFixed(1)}" y="${(py - 9).toFixed(1)}" fill="#e879f9" stroke="#070b12" stroke-width="4" paint-order="stroke" font-family="ui-monospace, monospace" font-size="10" font-weight="700">NOW ${im.devFt === null ? '' : (Math.abs(im.devFt) <= ON_PROFILE_FT ? 'ON PROFILE' : `${Math.abs(Math.round(im.devFt)).toLocaleString()} FT ${im.devFt > 0 ? 'HIGH' : 'LOW'}`)}</text>`);
+              <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="none" stroke="${pal.magenta}" stroke-width="2"/>
+              <line x1="${(px - 10).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(px + 10).toFixed(1)}" y2="${py.toFixed(1)}" stroke="${pal.magenta}" stroke-width="1.5"/>
+              <text x="${(px + 10).toFixed(1)}" y="${(py - 9).toFixed(1)}" fill="${pal.magenta}" stroke="${pal.halo}" stroke-width="4" paint-order="stroke" font-family="ui-monospace, monospace" font-size="10" font-weight="700">NOW ${im.devFt === null ? '' : (Math.abs(im.devFt) <= ON_PROFILE_FT ? 'ON PROFILE' : `${Math.abs(Math.round(im.devFt)).toLocaleString()} FT ${im.devFt > 0 ? 'HIGH' : 'LOW'}`)}</text>`);
           }
         }
 
@@ -1767,6 +1856,14 @@
       // =========================================================================
       // UI SYNC & LIVE RENDERING
       // =========================================================================
+      function applyTheme() {
+        const isLight = state.theme === 'light';
+        document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
+        const btn = document.getElementById('btnThemeToggle');
+        btn.textContent = isLight ? 'Dark Mode' : 'Light Mode';
+        btn.setAttribute('aria-pressed', String(isLight));
+      }
+
       function syncInputsFromState() {
         document.getElementById('wptName').value = state.wptName;
         document.getElementById('fixDist').value = state.fixDist;
@@ -1786,9 +1883,7 @@
         document.getElementById('decelRate').value = state.decelRate;
         document.getElementById('qnhHpa').value = state.qnhHpa;
         document.getElementById('surfTemp').value = state.surfTemp;
-
-        document.getElementById('modeExactBtn').classList.toggle('active', state.anchorMode === 'exact');
-        document.getElementById('mode3to1Btn').classList.toggle('active', state.anchorMode === '3to1');
+        applyTheme();
       }
 
       function updateUI() {
@@ -1796,7 +1891,7 @@
         const r = compute(state);
 
         // Input panel hints & live target altitude
-        document.getElementById('anchorRateHint').textContent = state.anchorMode === 'exact' ? '318.4 FT/NM' : '300.0 FT/NM';
+        document.getElementById('anchorRateHint').textContent = '318.4 FT/NM';
         document.getElementById('anchorComputedLabel').textContent = `TARGET CROSSING AT ${r.wpt}`;
         document.getElementById('anchorComputedVal').textContent = `${r.targetAlt.toLocaleString()} FT`;
 
@@ -1850,18 +1945,14 @@
         // Hero Card 1: Target at [Waypoint]
         document.getElementById('heroTargetTitle').textContent = `TARGET AT ${r.wpt}`;
         document.getElementById('heroTargetAlt').innerHTML = `${r.targetAlt.toLocaleString()}<span class="hero-unit">FT</span>`;
-        document.getElementById('heroTargetFormula').textContent = state.anchorMode === 'exact'
-          ? `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.tch} TCH + ${r.thrElev}`
-          : `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.thrElev}`;
+        document.getElementById('heroTargetFormula').textContent = `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.tch} TCH + ${r.thrElev}`;
         const basisEl = document.getElementById('heroTargetBasis');
         if (r.chartedGoverns) {
           document.getElementById('heroTargetBasisK').textContent = 'vs 3° Path';
           basisEl.textContent = `${r.gsDevFt >= 0 ? '+' : '−'}${Math.abs(Math.round(r.gsDevFt))} ft (${r.gsDevDots >= 0 ? '+' : '−'}${Math.abs(r.gsDevDots).toFixed(1)} dot)`;
         } else {
           document.getElementById('heroTargetBasisK').textContent = 'Temp Correction';
-          basisEl.textContent = state.anchorMode === 'exact'
-            ? `${r.tempCorrFt >= 0 ? '+' : '−'}${Math.abs(r.tempCorrFt)} ft`
-            : 'n/a (3:1)';
+          basisEl.textContent = `${r.tempCorrFt >= 0 ? '+' : '−'}${Math.abs(r.tempCorrFt)} ft`;
         }
         basisEl.className = 'v ' + (r.gsDevDots > 0.5 || r.chartedGoverns ? 'amber' : '');
         document.getElementById('heroTrueDeltaH').textContent = r.valid ? `${Math.round(r.trueDeltaH).toLocaleString()} ft` : '---';
@@ -1939,16 +2030,11 @@
         });
       });
 
-      document.getElementById('modeExactBtn').addEventListener('click', () => {
-        state.anchorMode = 'exact';
-        syncInputsFromState();
-        updateUI();
-      });
-
-      document.getElementById('mode3to1Btn').addEventListener('click', () => {
-        state.anchorMode = '3to1';
-        syncInputsFromState();
-        updateUI();
+      document.getElementById('btnThemeToggle').addEventListener('click', () => {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        applyTheme();
+        saveState();
+        if (lastVsdResult) renderVsd(lastVsdResult);
       });
 
       document.getElementById('btnResetDefaults').addEventListener('click', () => {
