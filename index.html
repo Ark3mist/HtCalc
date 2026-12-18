@@ -756,6 +756,28 @@
               </div>
             </div>
 
+            <div class="field">
+              <div class="field-label-row">
+                <label for="crossSpd">Crossing Speed</label>
+                <span class="field-hint" id="crossSpdHint">AT FIX</span>
+              </div>
+              <div class="input-wrap" id="wrapCrossSpd">
+                <input type="number" id="crossSpd" value="200" step="5" min="100" max="350" inputmode="numeric" />
+                <span class="input-unit">KIAS</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="decelRate">Level Decel Rate</label>
+                <span class="field-hint" id="decelDistHint">—</span>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="decelRate" value="10" step="1" min="3" max="30" inputmode="numeric" />
+                <span class="input-unit">KT/NM</span>
+              </div>
+            </div>
+
             <div class="field span-2">
               <div class="field-label-row">
                 <label>Anchor Altitude Calculation Mode</label>
@@ -828,6 +850,17 @@
 
             <div class="field">
               <div class="field-label-row">
+                <label for="transLevel">Transition Level</label>
+                <span class="field-hint" id="transLevelHint">TL</span>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="transLevel" value="100" step="5" min="10" max="250" inputmode="numeric" />
+                <span class="input-unit">FL</span>
+              </div>
+            </div>
+
+            <div class="field span-2">
+              <div class="field-label-row">
                 <label for="surfTemp">Surface Temp</label>
                 <span class="field-hint" id="isaDevHint">ISA +0°C</span>
               </div>
@@ -837,27 +870,6 @@
               </div>
             </div>
 
-            <div class="field">
-              <div class="field-label-row">
-                <label for="decelBuffer">Decel / Flap Buffer</label>
-                <span class="field-hint">PRE-FIX</span>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="decelBuffer" value="5.0" step="0.5" min="0" max="30" inputmode="decimal" />
-                <span class="input-unit">NM</span>
-              </div>
-            </div>
-
-            <div class="field">
-              <div class="field-label-row">
-                <label for="transAlt">Transition Altitude</label>
-                <span class="field-hint" id="transAltHint">TA</span>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="transAlt" value="10000" step="500" min="1000" max="20000" inputmode="numeric" />
-                <span class="input-unit">FT</span>
-              </div>
-            </div>
           </div>
 
           <div class="env-strip">
@@ -966,7 +978,8 @@
             <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8;"></span>Compensated Path</span>
             <span class="legend-item"><span class="legend-swatch" style="background:#4ade80;"></span>Final 3° ILS</span>
             <span class="legend-item"><span class="legend-swatch dashed"></span>Uncompensated 3° Ref</span>
-            <span class="legend-item"><span class="legend-swatch" style="background:#fbbf24;"></span>Decel / Flap Gate</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#fbbf24;"></span>Decel to Crossing Speed</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:repeating-linear-gradient(90deg,#a78bfa 0 2px,transparent 2px 6px);"></span>Transition Level</span>
           </div>
           <svg id="vsdSvg" viewBox="0 0 960 390" role="img" aria-label="Vertical Situation Display side-view descent profile"></svg>
         </div>
@@ -981,10 +994,10 @@
         <div class="panel-body assumptions-body">
           <ul>
             <li><b>Descent gradient:</b> fixed 3.0° geometric (318.4 ft/NM true height, ≈3.14 NM per 1,000 ft) in still air. No aircraft type, weight, cost index or idle-thrust model.</li>
-            <li><b>Speeds:</b> 280 KIAS above 10,000 ft, 250 KIAS below, 195 KIAS in the pre-fix decel, 150 KIAS for final VS. No Mach segment; TAS only affects wind scaling.</li>
-            <li><b>Decel:</b> flown level. 280→250 kt = 3.0 NM at 10,000 ft (only when descending through it). Pre-fix buffer = entered NM at target altitude.</li>
+            <li><b>Speeds:</b> 280 KIAS above 10,000 ft, 250 KIAS below, entered crossing speed at the fix, 150 KIAS for final VS. No Mach segment; TAS only affects wind scaling.</li>
+            <li><b>Decel:</b> flown level at the entered rate (kt per NM; ~10 clean idle, more with speedbrake/flap). 280→250 kt at 10,000 ft when descending through it; descent speed → crossing speed at target altitude, ending at the fix.</li>
             <li><b>Wind:</b> along-track component varies linearly from surface wind (at threshold) to cruise wind (at cruise level). Each leg uses its mid-altitude wind. Final VS uses surface wind.</li>
-            <li><b>QNH:</b> applied to ΔH only when cruise altitude is above the entered transition altitude (cruise read as a flight level).</li>
+            <li><b>QNH:</b> applied to ΔH only when cruise is at or above the entered transition level (cruise read as a flight level, fix altitude on local QNH). Below TL, cruise is treated as a QNH altitude. Enter TL from ATIS/chart; it changes with location and QNH.</li>
             <li><b>Temperature:</b> surface ISA deviation assumed constant through the column; 0.4 % height change per °C. Real deviation aloft and inversions are not modelled.</li>
             <li><b>Target altitude:</b> indicated altitude that puts the aircraft on a 3° glide path (318.4 ft/NM × distance + TCH, temperature-corrected). Never lower than the charted altitude (cold-corrected when below ISA). Earth curvature and GS antenna offset not modelled.</li>
             <li><b>Authority:</b> advisory only. Published procedure altitudes, ATC clearances and FMS/VNAV take precedence.</li>
@@ -1011,7 +1024,6 @@
       const A0_KT = 661.4786;
       const TAN_3_DEG = Math.tan(3 * Math.PI / 180);
       const VS_FACTOR = FT_PER_NM / 60; // 101.2686
-      const DECEL_10K_NM = 3.0; // Standard 280->250 kt decel prior to 10,000 ft
       const GS_DOT_DEG = 0.35;  // ILS GS: 1 dot ≈ 0.35° (full scale 0.7°)
       const ENV_AMBER_NM = 5.0; // Wind/QNH/temp shift that makes the 3:1 rule unreliable
 
@@ -1027,8 +1039,9 @@
         surfWind: 0,         // + Headwind, - Tailwind (at threshold)
         qnhHpa: 1013,
         surfTemp: 15,
-        decelBuffer: 5.0,
-        transAlt: 10000
+        crossSpd: 200,       // KIAS at the fix (e.g. flap manoeuvre speed)
+        decelRate: 10,       // kt per NM, level idle
+        transLevel: 100      // FL (switch STD -> local QNH)
       };
 
       let state = loadState();
@@ -1040,7 +1053,17 @@
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) return Object.assign(cloneDefaults(), JSON.parse(raw));
+          if (raw) {
+            const saved = JSON.parse(raw);
+            const merged = Object.assign(cloneDefaults(), saved);
+            // Migrate transition altitude (ft) -> transition level (FL)
+            if (saved.transLevel === undefined && typeof saved.transAlt === 'number') {
+              merged.transLevel = Math.round(saved.transAlt / 100);
+            }
+            delete merged.transAlt;
+            delete merged.decelBuffer;
+            return merged;
+          }
           // Migrate v1 (single wind component) -> v2 (cruise + surface wind)
           const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
           if (!legacy) return cloneDefaults();
@@ -1051,6 +1074,7 @@
             migrated.surfWind = 0;
           }
           delete migrated.windComp;
+          delete migrated.decelBuffer;
           return migrated;
         } catch (e) {
           return cloneDefaults();
@@ -1106,10 +1130,12 @@
         const surfWind = Number(s.surfWind) || 0;     // + HW, - TW
         const qnhHpa = Number(s.qnhHpa) || 1013;
         const surfTemp = Number.isFinite(Number(s.surfTemp)) ? Number(s.surfTemp) : 15;
-        const decelBuffer = Math.max(0, Number(s.decelBuffer) || 0);
+        const crossSpd = Math.max(100, Math.min(350, Number(s.crossSpd) || 200));
+        const decelRate = Math.max(1, Number(s.decelRate) || 10);
         const tch = Math.max(0, Number(s.tch) || 0);
         const chartedAlt = Math.max(0, Number(s.chartedAlt) || 0);
-        const transAlt = Number(s.transAlt) || 10000;
+        const transLevel = Math.max(1, Number(s.transLevel) || 100);
+        const transLevelFt = transLevel * 100;
 
         // Linear wind profile: surface wind at threshold -> cruise wind at cruise level
         function windAt(altFt) {
@@ -1121,7 +1147,7 @@
 
         // 1. Environment Corrections
         const paOffsetFt = qnhToPaOffsetFt(qnhHpa);
-        const qnhApplied = cruiseAlt > transAlt;
+        const qnhApplied = cruiseAlt >= transLevelFt;
         const qnhHeightAdjFt = qnhApplied ? -paOffsetFt : 0;
 
         const isaSurfC = 15.0 - 0.0019812 * thrElev;
@@ -1219,6 +1245,18 @@
         const valid = cruiseAlt > targetAlt;
         const has10kGate = valid && cruiseAlt > 10000 && targetAlt < 10000;
 
+        // Speed on the final descent leg into the fix, and the level decel to crossing speed
+        const vDescLow = (has10kGate || cruiseAlt <= 10000 || targetAlt < 10000) ? 250 : 280;
+        const preFixDecelAirNm = Math.max(0, vDescLow - crossSpd) / decelRate;
+
+        if (crossSpd > 250 && targetAlt < 10000) {
+          warnings.push({
+            level: 'amber',
+            title: 'CROSSING SPEED > 250 KT',
+            msg: `Crossing speed ${crossSpd} kt at ${targetAlt.toLocaleString()} ft exceeds 250 kt below 10,000 ft. Requires ATC approval where the limit applies.`
+          });
+        }
+
         let todBeforeFixNm = 0;
         let pureWindDeltaNm = 0;
         let pureDecelDeltaNm = 0;
@@ -1248,9 +1286,10 @@
             // 10,000 ft speed limit decel (280 -> 250 kt)
             const tas10k = kiasToTas(265, 10000, isaDevC);
             const gs10k = Math.max(40, tas10k - windAt(10000));
-            const decel10kDist = DECEL_10K_NM * (gs10k / tas10k);
-            pureDecelDeltaNm += DECEL_10K_NM;
-            pureWindDeltaNm += (decel10kDist - DECEL_10K_NM);
+            const decel10kAir = (280 - 250) / decelRate;
+            const decel10kDist = decel10kAir * (gs10k / tas10k);
+            pureDecelDeltaNm += decel10kAir;
+            pureWindDeltaNm += (decel10kDist - decel10kAir);
             segments.push({ type: 'decel10k', altStart: 10000, altEnd: 10000, distNm: decel10kDist, tas: tas10k, gs: gs10k });
 
             // Low descent: 10,000 ft -> Target Fix Alt at 250 KIAS
@@ -1260,13 +1299,13 @@
             segments.push(calcDescentLeg(cruiseAlt, targetAlt, ias));
           }
 
-          // Pre-Fix Decel & Flap Buffer (level segment immediately before Target Fix)
-          if (decelBuffer > 0) {
-            const tasFix = kiasToTas(195, targetAlt, isaDevC);
+          // Pre-Fix Decel: level at target altitude from descent speed to crossing speed
+          if (preFixDecelAirNm > 0) {
+            const tasFix = kiasToTas((vDescLow + crossSpd) / 2, targetAlt, isaDevC);
             const gsFix = Math.max(40, tasFix - windAt(targetAlt));
-            const bufDist = decelBuffer * (gsFix / tasFix);
-            pureDecelDeltaNm += decelBuffer;
-            pureWindDeltaNm += (bufDist - decelBuffer);
+            const bufDist = preFixDecelAirNm * (gsFix / tasFix);
+            pureDecelDeltaNm += preFixDecelAirNm;
+            pureWindDeltaNm += (bufDist - preFixDecelAirNm);
             segments.push({ type: 'decelFix', altStart: targetAlt, altEnd: targetAlt, distNm: bufDist, tas: tasFix, gs: gsFix });
           }
 
@@ -1334,7 +1373,12 @@
           surfWind,
           qnhHpa,
           qnhApplied,
-          transAlt,
+          transLevel,
+          transLevelFt,
+          crossSpd,
+          decelRate,
+          vDescLow,
+          preFixDecelAirNm,
           tch,
           chartedAlt,
           chartedGoverns,
@@ -1446,6 +1490,13 @@
           out.push(`<text x="${padL + 8}" y="${(y10k - 6).toFixed(1)}" fill="#38bdf8" fill-opacity="0.9" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000 FT / 250 KT LIMIT</text>`);
         }
 
+        // Transition Level (STD -> local QNH)
+        if (r.qnhApplied && r.transLevelFt < maxAlt) {
+          const yTl = yOf(r.transLevelFt);
+          out.push(`<line x1="${padL}" y1="${yTl.toFixed(1)}" x2="${W - padR}" y2="${yTl.toFixed(1)}" stroke="#a78bfa" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 4"/>`);
+          out.push(`<text x="${W - padR - 6}" y="${(yTl - 5).toFixed(1)}" text-anchor="end" fill="#a78bfa" fill-opacity="0.9" font-family="ui-monospace, monospace" font-size="10" font-weight="700">TL FL${String(r.transLevel).padStart(3, '0')} — SET QNH ${r.qnhHpa}</text>`);
+        }
+
         // Uncompensated 3° Reference Line (dashed slate from Fix up to Cruise)
         const refTopX = xOf(refTopFromThrNm);
         const refTopY = yOf(r.cruiseAlt);
@@ -1516,7 +1567,7 @@
         `);
 
         // Target Fix Marker (Green circle + vertical dashed green drop line + rounded green-bordered callout box)
-        const fixLabel = `${r.wpt} ${r.fixDist.toFixed(1)} NM / ${r.targetAlt}`;
+        const fixLabel = `${r.wpt} ${r.fixDist.toFixed(1)} NM / ${r.targetAlt} / ${r.crossSpd}KT`;
         const fixBoxW = Math.max(126, fixLabel.length * 6.6 + 16);
         const fixBoxX = Math.max(padL, Math.min(W - padR - fixBoxW, fixX - fixBoxW / 2));
         const fixBoxY = Math.max(padT + 2, fixY - 31);
@@ -1542,10 +1593,11 @@
         document.getElementById('surfWind').value = state.surfWind;
         document.getElementById('tch').value = state.tch;
         document.getElementById('chartedAlt').value = state.chartedAlt;
-        document.getElementById('transAlt').value = state.transAlt;
+        document.getElementById('transLevel').value = state.transLevel;
+        document.getElementById('crossSpd').value = state.crossSpd;
+        document.getElementById('decelRate').value = state.decelRate;
         document.getElementById('qnhHpa').value = state.qnhHpa;
         document.getElementById('surfTemp').value = state.surfTemp;
-        document.getElementById('decelBuffer').value = state.decelBuffer;
 
         document.getElementById('modeExactBtn').classList.toggle('active', state.anchorMode === 'exact');
         document.getElementById('mode3to1Btn').classList.toggle('active', state.anchorMode === '3to1');
@@ -1570,7 +1622,10 @@
         const windTxt = (w) => Math.abs(w) < 0.5 ? 'CALM' : (w > 0 ? `${Math.round(w)} KT HW` : `${Math.round(Math.abs(w))} KT TW`);
         document.getElementById('cruiseWindHint').textContent = windTxt(r.cruiseWind);
         document.getElementById('surfWindHint').textContent = windTxt(r.surfWind);
-        document.getElementById('transAltHint').textContent = r.qnhApplied ? 'CRUISE = FL' : 'CRUISE = ALT';
+        document.getElementById('transLevelHint').textContent = r.qnhApplied ? 'CRUISE = FL' : 'CRUISE = ALT';
+        document.getElementById('crossSpdHint').textContent = `FROM ${r.vDescLow} KT`;
+        document.getElementById('decelDistHint').textContent = r.preFixDecelAirNm > 0 ? `${r.preFixDecelAirNm.toFixed(1)} NM LEVEL` : 'NO DECEL';
+        document.getElementById('wrapCrossSpd').classList.toggle('warn', r.crossSpd > 250 && r.targetAlt < 10000);
         document.getElementById('qnhTagHint').textContent = r.qnhHpa === 1013 ? 'STD' : (r.qnhHpa < 1013 ? 'LOW' : 'HIGH');
         document.getElementById('isaDevHint').textContent = `ISA ${r.isaDevC >= 0 ? '+' : '−'}${Math.abs(r.isaDevC).toFixed(0)}°C`;
 
@@ -1606,7 +1661,7 @@
         document.getElementById('heroTargetAlt').innerHTML = `${r.targetAlt.toLocaleString()}<span class="hero-unit">FT</span>`;
         document.getElementById('heroTargetSub').textContent = r.chartedGoverns
           ? `Charted minimum governs at ${r.fixDist.toFixed(1)} NM`
-          : `Indicated crossing altitude at ${r.fixDist.toFixed(1)} NM`;
+          : `Indicated crossing altitude at ${r.fixDist.toFixed(1)} NM • ${r.crossSpd} KIAS`;
         document.getElementById('heroTargetFormula').textContent = state.anchorMode === 'exact'
           ? `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.tch} TCH + ${r.thrElev}`
           : `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.thrElev}`;
@@ -1657,7 +1712,7 @@
         updateUI();
       });
 
-      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'decelBuffer', 'transAlt'].forEach(id => {
+      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'crossSpd', 'decelRate', 'transLevel'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           const val = parseFloat(el.value);
