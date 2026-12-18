@@ -658,6 +658,13 @@
       flex-wrap: wrap;
       gap: 8px;
     }
+    details.assumptions > summary { cursor: pointer; list-style: none; }
+    details.assumptions > summary::-webkit-details-marker { display: none; }
+    details.assumptions > summary .panel-title::after { content: ' ▸'; color: #64748b; }
+    details.assumptions[open] > summary .panel-title::after { content: ' ▾'; }
+    .assumptions-body ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #94a3b8; }
+    .assumptions-body li { margin-bottom: 6px; }
+    .assumptions-body b { color: #cbd5e1; }
   </style>
 </head>
 <body>
@@ -727,6 +734,28 @@
               </div>
             </div>
 
+            <div class="field">
+              <div class="field-label-row">
+                <label for="tch">Threshold Crossing Ht</label>
+                <span class="field-hint">TCH</span>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="tch" value="50" step="5" min="0" max="100" inputmode="numeric" />
+                <span class="input-unit">FT</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="chartedAlt">Charted Alt at Fix</label>
+                <span class="field-hint">0 = NONE</span>
+              </div>
+              <div class="input-wrap" id="wrapCharted">
+                <input type="number" id="chartedAlt" value="0" step="100" min="0" max="20000" inputmode="numeric" />
+                <span class="input-unit">FT</span>
+              </div>
+            </div>
+
             <div class="field span-2">
               <div class="field-label-row">
                 <label>Anchor Altitude Calculation Mode</label>
@@ -766,11 +795,22 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="windComp">Wind (+HW/−TW)</label>
-                <span class="field-hint" id="windTagHint">CALM</span>
+                <label for="cruiseWind">Cruise Wind (+HW/−TW)</label>
+                <span class="field-hint" id="cruiseWindHint">CALM</span>
               </div>
-              <div class="input-wrap" id="wrapWind">
-                <input type="number" id="windComp" value="0" step="5" min="-250" max="250" inputmode="numeric" />
+              <div class="input-wrap" id="wrapCruiseWind">
+                <input type="number" id="cruiseWind" value="0" step="5" min="-250" max="250" inputmode="numeric" />
+                <span class="input-unit">KT</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="surfWind">Surface Wind (+HW/−TW)</label>
+                <span class="field-hint" id="surfWindHint">CALM</span>
+              </div>
+              <div class="input-wrap" id="wrapSurfWind">
+                <input type="number" id="surfWind" value="0" step="5" min="-100" max="100" inputmode="numeric" />
                 <span class="input-unit">KT</span>
               </div>
             </div>
@@ -805,6 +845,17 @@
               <div class="input-wrap">
                 <input type="number" id="decelBuffer" value="5.0" step="0.5" min="0" max="30" inputmode="decimal" />
                 <span class="input-unit">NM</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="transAlt">Transition Altitude</label>
+                <span class="field-hint" id="transAltHint">TA</span>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="transAlt" value="10000" step="500" min="1000" max="20000" inputmode="numeric" />
+                <span class="input-unit">FT</span>
               </div>
             </div>
           </div>
@@ -852,6 +903,10 @@
               <span class="v green" id="heroTargetFormula">15.0 × 318.4 + 0</span>
             </div>
             <div class="hero-sub-row">
+              <span class="k" id="heroTargetBasisK">Temp Correction</span>
+              <span class="v" id="heroTargetBasis">+0 ft</span>
+            </div>
+            <div class="hero-sub-row">
               <span class="k">True ΔH to Lose</span>
               <span class="v" id="heroTrueDeltaH">30,224 ft</span>
             </div>
@@ -888,7 +943,7 @@
           </div>
           <div>
             <div class="hero-main amber" id="heroDeltaNm">+0.0<span class="hero-unit">NM</span></div>
-            <div class="hero-caption">Compensated TOD vs Raw 3:1</div>
+            <div class="hero-caption">Compensated TOD vs Raw 3:1 • amber if wind/QNH/temp shift &gt; 5 NM</div>
           </div>
           <div class="hero-sub-list">
             <div class="hero-sub-row">
@@ -917,6 +972,26 @@
         </div>
       </div>
 
+      <!-- Model Assumptions -->
+      <details class="panel assumptions">
+        <summary class="panel-header">
+          <h2 class="panel-title"><span class="dot"></span>MODEL ASSUMPTIONS &amp; LIMITS</h2>
+          <span class="field-hint">CROSS-CHECK TOOL — NOT AN FMS</span>
+        </summary>
+        <div class="panel-body assumptions-body">
+          <ul>
+            <li><b>Descent gradient:</b> fixed 3.0° geometric (318.4 ft/NM true height, ≈3.14 NM per 1,000 ft) in still air. No aircraft type, weight, cost index or idle-thrust model.</li>
+            <li><b>Speeds:</b> 280 KIAS above 10,000 ft, 250 KIAS below, 195 KIAS in the pre-fix decel, 150 KIAS for final VS. No Mach segment; TAS only affects wind scaling.</li>
+            <li><b>Decel:</b> flown level. 280→250 kt = 3.0 NM at 10,000 ft (only when descending through it). Pre-fix buffer = entered NM at target altitude.</li>
+            <li><b>Wind:</b> along-track component varies linearly from surface wind (at threshold) to cruise wind (at cruise level). Each leg uses its mid-altitude wind. Final VS uses surface wind.</li>
+            <li><b>QNH:</b> applied to ΔH only when cruise altitude is above the entered transition altitude (cruise read as a flight level).</li>
+            <li><b>Temperature:</b> surface ISA deviation assumed constant through the column; 0.4 % height change per °C. Real deviation aloft and inversions are not modelled.</li>
+            <li><b>Target altitude:</b> indicated altitude that puts the aircraft on a 3° glide path (318.4 ft/NM × distance + TCH, temperature-corrected). Never lower than the charted altitude (cold-corrected when below ISA). Earth curvature and GS antenna offset not modelled.</li>
+            <li><b>Authority:</b> advisory only. Published procedure altitudes, ATC clearances and FMS/VNAV take precedence.</li>
+          </ul>
+        </div>
+      </details>
+
     </section>
   </main>
 
@@ -929,24 +1004,31 @@
     (function () {
       'use strict';
 
-      const STORAGE_KEY = 'htcalc_fix_tod_v1';
+      const STORAGE_KEY = 'htcalc_fix_tod_v2';
+      const LEGACY_STORAGE_KEY = 'htcalc_fix_tod_v1';
       const FT_PER_NM = 6076.11548556;
       const STD_QNH_HPA = 1013.25;
       const A0_KT = 661.4786;
       const TAN_3_DEG = Math.tan(3 * Math.PI / 180);
       const VS_FACTOR = FT_PER_NM / 60; // 101.2686
       const DECEL_10K_NM = 3.0; // Standard 280->250 kt decel prior to 10,000 ft
+      const GS_DOT_DEG = 0.35;  // ILS GS: 1 dot ≈ 0.35° (full scale 0.7°)
+      const ENV_AMBER_NM = 5.0; // Wind/QNH/temp shift that makes the 3:1 rule unreliable
 
       const DEFAULT_STATE = {
         wptName: 'ADMUS',
         fixDist: 15.0,
         thrElev: 0,
+        tch: 50,
+        chartedAlt: 0,       // 0 = no charted constraint entered
         anchorMode: 'exact', // 'exact' (318.4) | '3to1' (300)
         cruiseAlt: 35000,
-        windComp: 0,         // + Headwind, - Tailwind
+        cruiseWind: 0,       // + Headwind, - Tailwind (at cruise level)
+        surfWind: 0,         // + Headwind, - Tailwind (at threshold)
         qnhHpa: 1013,
         surfTemp: 15,
-        decelBuffer: 5.0
+        decelBuffer: 5.0,
+        transAlt: 10000
       };
 
       let state = loadState();
@@ -958,8 +1040,18 @@
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return cloneDefaults();
-          return Object.assign(cloneDefaults(), JSON.parse(raw));
+          if (raw) return Object.assign(cloneDefaults(), JSON.parse(raw));
+          // Migrate v1 (single wind component) -> v2 (cruise + surface wind)
+          const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+          if (!legacy) return cloneDefaults();
+          const old = JSON.parse(legacy);
+          const migrated = Object.assign(cloneDefaults(), old);
+          if (typeof old.windComp === 'number') {
+            migrated.cruiseWind = old.windComp;
+            migrated.surfWind = 0;
+          }
+          delete migrated.windComp;
+          return migrated;
         } catch (e) {
           return cloneDefaults();
         }
@@ -1010,23 +1102,56 @@
         const fixDist = Math.max(0.5, Number(s.fixDist) || 0.5);
         const thrElev = Number(s.thrElev) || 0;
         const cruiseAlt = Number(s.cruiseAlt) || 0;
-        const windComp = Number(s.windComp) || 0; // + HW, - TW
+        const cruiseWind = Number(s.cruiseWind) || 0; // + HW, - TW
+        const surfWind = Number(s.surfWind) || 0;     // + HW, - TW
         const qnhHpa = Number(s.qnhHpa) || 1013;
-        const surfTemp = Number(s.surfTemp);
+        const surfTemp = Number.isFinite(Number(s.surfTemp)) ? Number(s.surfTemp) : 15;
         const decelBuffer = Math.max(0, Number(s.decelBuffer) || 0);
+        const tch = Math.max(0, Number(s.tch) || 0);
+        const chartedAlt = Math.max(0, Number(s.chartedAlt) || 0);
+        const transAlt = Number(s.transAlt) || 10000;
 
-        // 1. Anchor Crossing Altitude at Waypoint
-        const ftPerNm = s.anchorMode === 'exact' ? 318.4 : 300;
-        const targetAlt = Math.round(fixDist * ftPerNm + thrElev);
+        // Linear wind profile: surface wind at threshold -> cruise wind at cruise level
+        function windAt(altFt) {
+          const span = cruiseAlt - thrElev;
+          if (span <= 0) return surfWind;
+          const f = Math.max(0, Math.min(1, (altFt - thrElev) / span));
+          return surfWind + (cruiseWind - surfWind) * f;
+        }
 
-        // 2. Environment Corrections
+        // 1. Environment Corrections
         const paOffsetFt = qnhToPaOffsetFt(qnhHpa);
-        const qnhApplied = cruiseAlt >= 10000;
+        const qnhApplied = cruiseAlt > transAlt;
         const qnhHeightAdjFt = qnhApplied ? -paOffsetFt : 0;
 
         const isaSurfC = 15.0 - 0.0019812 * thrElev;
         const isaDevC = surfTemp - isaSurfC;
         const tempFactor = Math.max(0.70, Math.min(1.30, 1 + 0.004 * isaDevC));
+
+        // 2. Anchor Crossing Altitude at Waypoint
+        //    exact: true height on a 3° path = d × 318.4 + TCH, converted to indicated
+        //           altitude (indicated height = true height / tempFactor).
+        //    3to1:  d × 300 (deliberately below the GS, intercept from below), no temp correction.
+        const ftPerNm = s.anchorMode === 'exact' ? 318.4 : 300;
+        const isaGsHeight = s.anchorMode === 'exact' ? fixDist * ftPerNm + tch : fixDist * ftPerNm;
+        const gsIndicatedAlt = s.anchorMode === 'exact'
+          ? Math.round(thrElev + isaGsHeight / tempFactor)
+          : Math.round(thrElev + isaGsHeight);
+        const tempCorrFt = gsIndicatedAlt - Math.round(thrElev + isaGsHeight);
+
+        //    Charted minimum: cold-corrected below ISA, never reduced when warm.
+        const chartedMinIndicated = chartedAlt > 0
+          ? Math.round(thrElev + Math.max(0, chartedAlt - thrElev) / Math.min(1, tempFactor))
+          : 0;
+        const chartedGoverns = chartedMinIndicated > gsIndicatedAlt;
+        const targetAlt = chartedGoverns ? chartedMinIndicated : gsIndicatedAlt;
+
+        //    Where the target sits relative to the true 3° glide path (+ above / − below)
+        const trueHeightAtFix = (targetAlt - thrElev) * tempFactor;
+        const gsTrueHeight = fixDist * 318.4 + tch;
+        const gsDevFt = trueHeightAtFix - gsTrueHeight;
+        const dotFt = fixDist * FT_PER_NM * Math.tan(GS_DOT_DEG * Math.PI / 180);
+        const gsDevDots = dotFt > 0 ? gsDevFt / dotFt : 0;
 
         // 3. Warnings / Threat Traps
         if (qnhHpa < 950 || qnhHpa > 1050) {
@@ -1045,11 +1170,35 @@
           });
         }
 
-        if (windComp < -100) {
+        if (cruiseWind < -100) {
           warnings.push({
             level: 'amber',
             title: 'STRONG TAILWIND',
-            msg: `Tailwind component is ${Math.abs(windComp)} kt (> 100 kt). Verify sign convention (+ HW / − TW).`
+            msg: `Cruise tailwind component is ${Math.abs(cruiseWind)} kt (> 100 kt). Verify sign convention (+ HW / − TW).`
+          });
+        }
+
+        if (surfWind < -10) {
+          warnings.push({
+            level: 'amber',
+            title: 'SURFACE TAILWIND',
+            msg: `Surface tailwind ${Math.abs(surfWind)} kt exceeds 10 kt. Check aircraft/runway tailwind limits and landing distance.`
+          });
+        }
+
+        if (chartedGoverns) {
+          warnings.push({
+            level: 'amber',
+            title: 'CHARTED ALTITUDE GOVERNS',
+            msg: `3° path altitude (${gsIndicatedAlt.toLocaleString()} ft) is below the charted minimum${tempFactor < 1 ? ' (cold-corrected)' : ''} of ${chartedMinIndicated.toLocaleString()} ft. Target raised to charted.`
+          });
+        }
+
+        if (gsDevDots > 0.5) {
+          warnings.push({
+            level: 'amber',
+            title: 'GS CAPTURE FROM ABOVE',
+            msg: `Crossing ${wpt} at ${targetAlt.toLocaleString()} ft places you ~${Math.round(gsDevFt)} ft (${gsDevDots.toFixed(1)} dot) above the 3° glide path. Expect capture from above; verify against the chart.`
           });
         }
 
@@ -1085,7 +1234,7 @@
             const dH_true = Math.max(0, (dH_baro + qnhHeightAdjFt * frac) * tempFactor);
             const midAlt = (altTop + altBot) * 0.5;
             const tas = kiasToTas(iasKt, midAlt, isaDevC);
-            const gs = Math.max(40, tas - windComp);
+            const gs = Math.max(40, tas - windAt(midAlt));
             const stillAirNm = dH_true / (FT_PER_NM * TAN_3_DEG);
             const distNm = stillAirNm * (gs / tas);
             pureWindDeltaNm += (distNm - stillAirNm);
@@ -1098,7 +1247,7 @@
 
             // 10,000 ft speed limit decel (280 -> 250 kt)
             const tas10k = kiasToTas(265, 10000, isaDevC);
-            const gs10k = Math.max(40, tas10k - windComp);
+            const gs10k = Math.max(40, tas10k - windAt(10000));
             const decel10kDist = DECEL_10K_NM * (gs10k / tas10k);
             pureDecelDeltaNm += DECEL_10K_NM;
             pureWindDeltaNm += (decel10kDist - DECEL_10K_NM);
@@ -1114,7 +1263,7 @@
           // Pre-Fix Decel & Flap Buffer (level segment immediately before Target Fix)
           if (decelBuffer > 0) {
             const tasFix = kiasToTas(195, targetAlt, isaDevC);
-            const gsFix = Math.max(40, tasFix - windComp);
+            const gsFix = Math.max(40, tasFix - windAt(targetAlt));
             const bufDist = decelBuffer * (gsFix / tasFix);
             pureDecelDeltaNm += decelBuffer;
             pureWindDeltaNm += (bufDist - decelBuffer);
@@ -1144,7 +1293,7 @@
         // Final 3° ILS Vertical Speed (at ~150 KIAS average approach speed)
         const appMidAlt = (targetAlt + thrElev) * 0.5;
         const appTas = kiasToTas(150, appMidAlt, isaDevC);
-        const appGs = Math.max(40, appTas - windComp);
+        const appGs = Math.max(40, appTas - surfWind);
         const finalVsFpm = appGs * TAN_3_DEG * VS_FACTOR;
 
         // 3:1 Rule Quick Check
@@ -1152,8 +1301,12 @@
         const varianceNm = todBeforeFixNm - rawThreeToOneNm;
 
         // Attribution breakdown (sums exactly to varianceNm)
+        // Split: 3° geometry (3.14 vs 3.00 NM/1000 ft, fixed) vs QNH/temp (environment)
         const stillAirTrueBaseNm = trueDeltaH / (FT_PER_NM * TAN_3_DEG);
-        const geoEnvDeltaNm = stillAirTrueBaseNm - rawThreeToOneNm;
+        const stillAirBaroBaseNm = valid ? rawBaroDeltaH / (FT_PER_NM * TAN_3_DEG) : 0;
+        const geometryDeltaNm = valid ? stillAirBaroBaseNm - rawThreeToOneNm : 0;
+        const envDeltaNm = valid ? stillAirTrueBaseNm - stillAirBaroBaseNm : 0;
+        const conditionsShiftNm = pureWindDeltaNm + envDeltaNm;
         const reasons = [];
         if (Math.abs(pureWindDeltaNm) >= 0.15) {
           reasons.push(`${pureWindDeltaNm > 0 ? 'Tailwind' : 'Headwind'} ${pureWindDeltaNm >= 0 ? '+' : '−'}${Math.abs(pureWindDeltaNm).toFixed(1)} NM`);
@@ -1161,8 +1314,11 @@
         if (Math.abs(pureDecelDeltaNm) >= 0.15) {
           reasons.push(`Decel +${pureDecelDeltaNm.toFixed(1)} NM`);
         }
-        if (Math.abs(geoEnvDeltaNm) >= 0.15) {
-          reasons.push(`QNH/Temp/3° ${geoEnvDeltaNm >= 0 ? '+' : '−'}${Math.abs(geoEnvDeltaNm).toFixed(1)} NM`);
+        if (Math.abs(envDeltaNm) >= 0.15) {
+          reasons.push(`QNH/Temp ${envDeltaNm >= 0 ? '+' : '−'}${Math.abs(envDeltaNm).toFixed(1)} NM`);
+        }
+        if (Math.abs(geometryDeltaNm) >= 0.15) {
+          reasons.push(`3° geometry +${geometryDeltaNm.toFixed(1)} NM`);
         }
         const deltaReasonText = reasons.length > 0 ? reasons.join(' • ') : 'Matches raw 3:1 baseline';
 
@@ -1174,8 +1330,21 @@
           targetAlt,
           ftPerNm,
           cruiseAlt,
-          windComp,
+          cruiseWind,
+          surfWind,
           qnhHpa,
+          qnhApplied,
+          transAlt,
+          tch,
+          chartedAlt,
+          chartedGoverns,
+          gsIndicatedAlt,
+          tempCorrFt,
+          gsDevFt,
+          gsDevDots,
+          geometryDeltaNm,
+          envDeltaNm,
+          conditionsShiftNm,
           qnhHeightAdjFt,
           isaDevC,
           tempFactor,
@@ -1369,7 +1538,11 @@
         document.getElementById('fixDist').value = state.fixDist;
         document.getElementById('thrElev').value = state.thrElev;
         document.getElementById('cruiseAlt').value = state.cruiseAlt;
-        document.getElementById('windComp').value = state.windComp;
+        document.getElementById('cruiseWind').value = state.cruiseWind;
+        document.getElementById('surfWind').value = state.surfWind;
+        document.getElementById('tch').value = state.tch;
+        document.getElementById('chartedAlt').value = state.chartedAlt;
+        document.getElementById('transAlt').value = state.transAlt;
         document.getElementById('qnhHpa').value = state.qnhHpa;
         document.getElementById('surfTemp').value = state.surfTemp;
         document.getElementById('decelBuffer').value = state.decelBuffer;
@@ -1394,8 +1567,10 @@
           ? `ΔH ${Math.round(r.rawBaroDeltaH).toLocaleString()} FT`
           : 'INVALID ΔH';
 
-        const windTxt = Math.abs(r.windComp) < 0.5 ? 'CALM' : (r.windComp > 0 ? `${Math.round(r.windComp)} KT HW` : `${Math.round(Math.abs(r.windComp))} KT TW`);
-        document.getElementById('windTagHint').textContent = windTxt;
+        const windTxt = (w) => Math.abs(w) < 0.5 ? 'CALM' : (w > 0 ? `${Math.round(w)} KT HW` : `${Math.round(Math.abs(w))} KT TW`);
+        document.getElementById('cruiseWindHint').textContent = windTxt(r.cruiseWind);
+        document.getElementById('surfWindHint').textContent = windTxt(r.surfWind);
+        document.getElementById('transAltHint').textContent = r.qnhApplied ? 'CRUISE = FL' : 'CRUISE = ALT';
         document.getElementById('qnhTagHint').textContent = r.qnhHpa === 1013 ? 'STD' : (r.qnhHpa < 1013 ? 'LOW' : 'HIGH');
         document.getElementById('isaDevHint').textContent = `ISA ${r.isaDevC >= 0 ? '+' : '−'}${Math.abs(r.isaDevC).toFixed(0)}°C`;
 
@@ -1414,7 +1589,9 @@
         // Input validation states
         document.getElementById('wrapCruiseAlt').classList.toggle('invalid', !r.valid);
         document.getElementById('wrapQnh').classList.toggle('invalid', r.qnhHpa < 950 || r.qnhHpa > 1050);
-        document.getElementById('wrapWind').classList.toggle('warn', r.windComp < -100);
+        document.getElementById('wrapCruiseWind').classList.toggle('warn', r.cruiseWind < -100);
+        document.getElementById('wrapSurfWind').classList.toggle('warn', r.surfWind < -10);
+        document.getElementById('wrapCharted').classList.toggle('warn', r.chartedGoverns);
 
         // Warnings
         document.getElementById('warningsContainer').innerHTML = r.warnings.map(w => `
@@ -1427,8 +1604,23 @@
         // Hero Card 1: Target at [Waypoint]
         document.getElementById('heroTargetTitle').textContent = `TARGET AT ${r.wpt}`;
         document.getElementById('heroTargetAlt').innerHTML = `${r.targetAlt.toLocaleString()}<span class="hero-unit">FT</span>`;
-        document.getElementById('heroTargetSub').textContent = `Required crossing altitude at ${r.fixDist.toFixed(1)} NM`;
-        document.getElementById('heroTargetFormula').textContent = `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.thrElev}`;
+        document.getElementById('heroTargetSub').textContent = r.chartedGoverns
+          ? `Charted minimum governs at ${r.fixDist.toFixed(1)} NM`
+          : `Indicated crossing altitude at ${r.fixDist.toFixed(1)} NM`;
+        document.getElementById('heroTargetFormula').textContent = state.anchorMode === 'exact'
+          ? `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.tch} TCH + ${r.thrElev}`
+          : `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.thrElev}`;
+        const basisEl = document.getElementById('heroTargetBasis');
+        if (r.chartedGoverns) {
+          document.getElementById('heroTargetBasisK').textContent = 'vs 3° Path';
+          basisEl.textContent = `${r.gsDevFt >= 0 ? '+' : '−'}${Math.abs(Math.round(r.gsDevFt))} ft (${r.gsDevDots >= 0 ? '+' : '−'}${Math.abs(r.gsDevDots).toFixed(1)} dot)`;
+        } else {
+          document.getElementById('heroTargetBasisK').textContent = 'Temp Correction';
+          basisEl.textContent = state.anchorMode === 'exact'
+            ? `${r.tempCorrFt >= 0 ? '+' : '−'}${Math.abs(r.tempCorrFt)} ft`
+            : 'n/a (3:1)';
+        }
+        basisEl.className = 'v ' + (r.gsDevDots > 0.5 || r.chartedGoverns ? 'amber' : '');
         document.getElementById('heroTrueDeltaH').textContent = r.valid ? `${Math.round(r.trueDeltaH).toLocaleString()} ft` : '---';
 
         // Hero Card 2: TOD Distance
@@ -1445,7 +1637,7 @@
         if (r.valid) {
           const sign = r.varianceNm >= 0 ? '+' : '−';
           deltaEl.innerHTML = `${sign}${Math.abs(r.varianceNm).toFixed(1)}<span class="hero-unit">NM</span>`;
-          deltaEl.className = 'hero-main ' + (Math.abs(r.varianceNm) > 8 ? 'amber' : 'cyan');
+          deltaEl.className = 'hero-main ' + (Math.abs(r.conditionsShiftNm) > ENV_AMBER_NM ? 'amber' : 'cyan');
         } else {
           deltaEl.innerHTML = `--.-<span class="hero-unit">NM</span>`;
           deltaEl.className = 'hero-main red';
@@ -1465,7 +1657,7 @@
         updateUI();
       });
 
-      ['fixDist', 'thrElev', 'cruiseAlt', 'windComp', 'qnhHpa', 'surfTemp', 'decelBuffer'].forEach(id => {
+      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'decelBuffer', 'transAlt'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           const val = parseFloat(el.value);
