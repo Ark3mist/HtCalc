@@ -717,7 +717,6 @@
         </div>
         <div>
           <h1>HTCALC <span class="brand-tag">FIX-ANCHORED TOD</span></h1>
-          <div class="brand-sub">Fix-Anchored Backward Top of Descent &amp; 3° ILS Calculator</div>
         </div>
       </div>
       <div class="topbar-actions">
@@ -973,7 +972,6 @@
               <div class="hero-main cyan" id="heroTodFromThr">--.-<span class="hero-unit">NM</span></div>
             </div>
           </div>
-          <div class="hero-caption" id="heroTargetSub">Indicated crossing altitude at 15.0 NM</div>
           <div class="hero-sub-list">
             <div class="hero-sub-row">
               <span class="k">Formula</span>
@@ -1001,14 +999,14 @@
             <span style="font-family: var(--font-mono); color: var(--efis-magenta);" id="imBadge">TO ADMUS</span>
           </div>
           <div class="im-inputs">
-            <label class="im-field"><span>DIST TO WPT</span>
-              <span class="input-wrap"><input type="number" id="imDist" value="40" step="1" min="0.1" max="300" inputmode="decimal" /><span class="input-unit">NM</span></span>
+            <label class="im-field"><span>DIST TO RWY</span>
+              <span class="input-wrap"><input type="number" id="imRwyDist" value="55" step="1" min="0.1" max="400" inputmode="decimal" /><span class="input-unit">NM</span></span>
             </label>
             <label class="im-field"><span>GROUND SPEED</span>
               <span class="input-wrap"><input type="number" id="imGs" value="300" step="5" min="60" max="700" inputmode="numeric" /><span class="input-unit">KT</span></span>
             </label>
-            <label class="im-field"><span>ALTITUDE</span>
-              <span class="input-wrap"><input type="number" id="imAlt" value="15000" step="100" min="0" max="60000" inputmode="numeric" /><span class="input-unit">FT</span></span>
+            <label class="im-field"><span>ALT / FL</span>
+              <span class="input-wrap"><input type="text" id="imAlt" value="150" maxlength="6" inputmode="numeric" autocomplete="off" spellcheck="false" /><span class="input-unit" id="imAltUnit">FL</span></span>
             </label>
           </div>
           <div>
@@ -1077,7 +1075,7 @@
   </main>
 
   <footer class="footer-note">
-    <span>HtCalc • Fix-Anchored Backward TOD &amp; 3° ILS Calculator • 100% Offline Single-File</span>
+    <span>HtCalc</span>
     <span>Advisory planning tool — verify all altitudes against published approach charts &amp; FMS.</span>
   </footer>
 
@@ -1112,9 +1110,9 @@
         crossSpd: 200,       // KIAS at the fix (e.g. flap manoeuvre speed)
         decelRate: 10,       // kt per NM, level idle
         transLevel: 100,     // FL (switch STD -> local QNH)
-        imDist: 40,          // Immediate calc: NM to waypoint
+        imRwyDist: 55,       // Immediate calc: NM to runway (FMC distance to RWY)
         imGs: 300,           // Immediate calc: ground speed (kt)
-        imAlt: 15000         // Immediate calc: present altitude (ft)
+        imAlt: '150'         // Immediate calc: altitude entry; ≤3 digits = hundreds of ft (FL)
       };
 
       let state = loadState();
@@ -1135,6 +1133,12 @@
             }
             delete merged.transAlt;
             delete merged.decelBuffer;
+            // Migrate immediate-calc distance to waypoint -> distance to runway
+            if (saved.imRwyDist === undefined && typeof saved.imDist === 'number') {
+              merged.imRwyDist = saved.imDist + (Number(merged.fixDist) || 0);
+            }
+            delete merged.imDist;
+            if (typeof merged.imAlt === 'number') merged.imAlt = String(merged.imAlt);
             return merged;
           }
           // Migrate v1 (single wind component) -> v2 (cruise + surface wind)
@@ -1471,6 +1475,7 @@
           decel10kNeeded,
           preFixDecelAirNm,
           tch,
+          anchorMode: s.anchorMode,
           chartedAlt,
           chartedGoverns,
           gsIndicatedAlt,
@@ -1503,10 +1508,19 @@
       // =========================================================================
       // Planned-profile altitude at a distance from threshold, read from the
       // computed segments (same path as drawn on the VSD).
+      // Altitude over the threshold on the final segment (same line as drawn on the VSD)
+      function thrPathAlt(r) {
+        return r.anchorMode === 'exact' ? r.thrElev + r.tch / r.tempFactor : r.thrElev;
+      }
+
       function profileAltAt(r, distFromThrNm) {
         if (!r.valid) return null;
         if (distFromThrNm >= r.todFromThrNm) return r.cruiseAlt;
-        if (distFromThrNm <= r.fixDist) return r.targetAlt;
+        if (distFromThrNm <= r.fixDist) {
+          // Final segment: straight line from the fix down to the threshold
+          const thrAlt = thrPathAlt(r);
+          return thrAlt + (r.targetAlt - thrAlt) * Math.max(0, distFromThrNm) / r.fixDist;
+        }
         for (const seg of r.segments) {
           if (distFromThrNm <= seg.startDistFromThr && distFromThrNm >= seg.endDistFromThr) {
             const span = seg.startDistFromThr - seg.endDistFromThr;
@@ -1517,23 +1531,43 @@
         return r.targetAlt;
       }
 
-      function computeImmediate(r, s) {
-        const dist = Math.max(0.1, Number(s.imDist) || 0.1);
-        const gs = Math.max(30, Number(s.imGs) || 30);
-        const alt = Number(s.imAlt) || 0;
+      // Altitude entry: up to 3 digits (or an "FL" prefix) = hundreds of feet,
+      // e.g. 155 -> 15,500 ft, 091 -> 9,100 ft. 4+ digits = feet (0500 -> 500 ft).
+      function parseAltEntry(raw) {
+        let str = String(raw == null ? '' : raw).trim().toUpperCase().replace(/[\s,]/g, '');
+        let isFl = false;
+        if (str.startsWith('FL')) { isFl = true; str = str.slice(2); }
+        if (!/^\d+$/.test(str)) return { ft: NaN, isFl: false };
+        if (str.length <= 3) isFl = true;
+        const n = parseInt(str, 10);
+        return { ft: isFl ? n * 100 : n, isFl };
+      }
 
-        const dhToFix = alt - r.targetAlt;                      // + = must descend
-        const timeMin = dist / gs * 60;
+      function computeImmediate(r, s) {
+        const rwyDist = Math.max(0.1, Number(s.imRwyDist) || 0.1);
+        const gs = Math.max(30, Number(s.imGs) || 30);
+        const altEntry = parseAltEntry(s.imAlt);
+        const alt = Number.isFinite(altEntry.ft) ? altEntry.ft : 0;
+
+        // Reference point ahead: the fix if not yet passed, otherwise the threshold
+        const pastFix = rwyDist <= r.fixDist;
+        const refName = pastFix ? 'THR' : r.wpt;
+        const refAlt = pastFix ? thrPathAlt(r) : r.targetAlt;
+        const distToRef = Math.max(0.1, pastFix ? rwyDist : rwyDist - r.fixDist);
+
+        const dhToFix = alt - refAlt;                           // + = must descend
+        const timeMin = distToRef / gs * 60;
         const reqVsFpm = dhToFix / timeMin;                     // + = descent rate
-        const reqGradFtNm = dhToFix / dist;
+        const reqGradFtNm = dhToFix / distToRef;
         const reqFpaDeg = Math.atan(reqGradFtNm / FT_PER_NM) * 180 / Math.PI;
 
-        const planAlt = profileAltAt(r, r.fixDist + dist);
+        const planAlt = profileAltAt(r, rwyDist);
         const devFt = planAlt === null ? null : alt - planAlt;  // + = high
         // Track miles to absorb a deviation on a 3° path (temperature-corrected)
         const devNm = devFt === null ? null : (devFt * r.tempFactor) / (FT_PER_NM * TAN_3_DEG);
 
-        return { dist, gs, alt, dhToFix, timeMin, reqVsFpm, reqGradFtNm, reqFpaDeg, planAlt, devFt, devNm };
+        return { rwyDist, gs, alt, altValid: Number.isFinite(altEntry.ft), altIsFl: altEntry.isFl, pastFix, refName, refAlt, distToRef,
+                 dhToFix, timeMin, reqVsFpm, reqGradFtNm, reqFpaDeg, planAlt, devFt, devNm };
       }
 
       // =========================================================================
@@ -1567,7 +1601,7 @@
 
         // Uncompensated 3° reference top distance from threshold
         const refTopFromThrNm = r.fixDist + ((r.cruiseAlt - r.targetAlt) / (FT_PER_NM * TAN_3_DEG));
-        const nowDistFromThr = lastImmediate ? r.fixDist + lastImmediate.dist : 0;
+        const nowDistFromThr = lastImmediate ? lastImmediate.rwyDist : 0;
         const maxDistRaw = Math.max(r.todFromThrNm, refTopFromThrNm, r.fixDist + 10, Math.min(nowDistFromThr, 300));
         const maxDist = Math.ceil((maxDistRaw * 1.12) / 10) * 10;
 
@@ -1717,7 +1751,7 @@
         // Present position (Immediate Δ-Height inputs)
         const im = lastImmediate;
         if (im) {
-          const pDist = r.fixDist + im.dist;
+          const pDist = im.rwyDist;
           if (pDist <= maxDist && im.alt <= maxAlt) {
             const px = xOf(pDist), py = yOf(im.alt);
             out.push(`
@@ -1745,7 +1779,7 @@
         document.getElementById('transLevel').value = state.transLevel;
         document.getElementById('crossSpd').value = state.crossSpd;
         document.getElementById('descSpd').value = state.descSpd;
-        document.getElementById('imDist').value = state.imDist;
+        document.getElementById('imRwyDist').value = state.imRwyDist;
         document.getElementById('imGs').value = state.imGs;
         document.getElementById('imAlt').value = state.imAlt;
         document.getElementById('spdLimit').value = state.spdLimit;
@@ -1816,9 +1850,6 @@
         // Hero Card 1: Target at [Waypoint]
         document.getElementById('heroTargetTitle').textContent = `TARGET AT ${r.wpt}`;
         document.getElementById('heroTargetAlt').innerHTML = `${r.targetAlt.toLocaleString()}<span class="hero-unit">FT</span>`;
-        document.getElementById('heroTargetSub').textContent = r.chartedGoverns
-          ? `Charted minimum governs at ${r.fixDist.toFixed(1)} NM`
-          : `Indicated crossing altitude at ${r.fixDist.toFixed(1)} NM • ${r.crossSpd} KIAS`;
         document.getElementById('heroTargetFormula').textContent = state.anchorMode === 'exact'
           ? `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.tch} TCH + ${r.thrElev}`
           : `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.thrElev}`;
@@ -1844,24 +1875,30 @@
         // Hero Card 3: Immediate Δ-Height
         const im = computeImmediate(r, state);
         lastImmediate = im;
-        document.getElementById('imBadge').textContent = `TO ${r.wpt}`;
-        document.getElementById('imDhK').textContent = `Δh TO ${r.wpt}`;
+        document.getElementById('imDhK').textContent = `Δh TO ${im.refName}`;
+        document.getElementById('imBadge').textContent = im.pastFix ? 'PAST FIX → THR' : `${im.distToRef.toFixed(1)} NM TO ${r.wpt}`;
+        document.getElementById('imAltUnit').textContent = im.altIsFl ? 'FL' : 'FT';
+        document.getElementById('imAlt').closest('.input-wrap').classList.toggle('invalid', !im.altValid);
         const devEl = document.getElementById('imDev');
         const capEl = document.getElementById('imCaption');
-        if (im.devFt === null) {
+        if (!im.altValid) {
+          devEl.innerHTML = `---<span class="hero-unit">FT</span>`;
+          devEl.className = 'hero-main red';
+          capEl.textContent = 'Enter altitude: 3 digits = FL (155 → 15,500 ft), 4+ digits = feet';
+        } else if (im.devFt === null) {
           devEl.innerHTML = `---<span class="hero-unit">FT</span>`;
           devEl.className = 'hero-main red';
           capEl.textContent = 'No valid profile (check cruise altitude)';
         } else if (Math.abs(im.devFt) <= ON_PROFILE_FT) {
           devEl.innerHTML = `ON<span class="hero-unit">PROFILE</span>`;
-          devEl.className = 'hero-main green';
-          capEl.textContent = `Within ±${ON_PROFILE_FT} ft of planned ${Math.round(im.planAlt).toLocaleString()} ft`;
+          devEl.className = 'hero-main cyan';
+          capEl.textContent = `At ${im.alt.toLocaleString()} ft • within ±${ON_PROFILE_FT} ft of planned ${Math.round(im.planAlt).toLocaleString()} ft`;
         } else {
           devEl.innerHTML = `${Math.abs(Math.round(im.devFt)).toLocaleString()}<span class="hero-unit">FT ${im.devFt > 0 ? 'HIGH' : 'LOW'}</span>`;
-          devEl.className = 'hero-main ' + (Math.abs(im.devFt) > 1000 ? 'red' : 'amber');
-          capEl.textContent = `Planned ${Math.round(im.planAlt).toLocaleString()} ft here • ≈${Math.abs(im.devNm).toFixed(1)} NM on a 3° path`;
+          devEl.className = 'hero-main ' + (im.devFt > 0 ? 'red' : 'green');
+          capEl.textContent = `At ${im.alt.toLocaleString()} ft • planned ${Math.round(im.planAlt).toLocaleString()} ft at ${im.rwyDist.toFixed(1)} NM • ≈${Math.abs(im.devNm).toFixed(1)} NM on a 3° path`;
         }
-        const dh = Math.round(im.dhToFix);
+        const dh = im.altValid ? Math.round(im.dhToFix) : 0;
         document.getElementById('imDh').innerHTML = dh >= 0
           ? `${dh.toLocaleString()}<span class="im-stat-sub">ft to lose</span>`
           : `${Math.abs(dh).toLocaleString()}<span class="im-stat-sub">ft below</span>`;
@@ -1881,12 +1918,17 @@
       // =========================================================================
       // EVENT LISTENERS (Live Recalculation on Every Change)
       // =========================================================================
+      document.getElementById('imAlt').addEventListener('input', (e) => {
+        state.imAlt = e.target.value;
+        updateUI();
+      });
+
       document.getElementById('wptName').addEventListener('input', (e) => {
         state.wptName = e.target.value.toUpperCase();
         updateUI();
       });
 
-      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'imDist', 'imGs', 'imAlt', 'descSpd', 'spdLimit', 'crossSpd', 'decelRate', 'transLevel'].forEach(id => {
+      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'imRwyDist', 'imGs', 'descSpd', 'spdLimit', 'crossSpd', 'decelRate', 'transLevel'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           const val = parseFloat(el.value);
