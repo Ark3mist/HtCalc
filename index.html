@@ -706,13 +706,6 @@
       flex-wrap: wrap;
       gap: 8px;
     }
-    details.assumptions > summary { cursor: pointer; list-style: none; }
-    details.assumptions > summary::-webkit-details-marker { display: none; }
-    details.assumptions > summary .panel-title::after { content: ' ▸'; color: #64748b; }
-    details.assumptions[open] > summary .panel-title::after { content: ' ▾'; }
-    .assumptions-body ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #94a3b8; }
-    .assumptions-body li { margin-bottom: 6px; }
-    .assumptions-body b { color: #cbd5e1; }
     .plan-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .plan-k { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 3px; }
     .im-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -765,6 +758,16 @@
     .cdu-v .cdu-pending { color: #64748b; }
     .cdu-sub { font-size: 11px; color: #94a3b8; }
     .cdu-calc { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #2d3e56; font-size: 10.5px; color: var(--efis-cyan); line-height: 1.45; }
+    /* Saved waypoint library */
+    .wpt-lib-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 6px; }
+    .wpt-lib-row select {
+      min-width: 0; min-height: 34px; padding: 0 10px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong); background: var(--bg-input); color: var(--text-primary);
+      font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
+    }
+    .wpt-lib-row select:focus { outline: none; border-color: var(--border-focus); }
+    .btn.btn-sm { min-height: 34px; padding: 0 12px; font-size: 12px; }
+    .btn.btn-del { color: var(--efis-red-bright); border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.08); }
   </style>
 </head>
 <body>
@@ -811,6 +814,11 @@
               <div class="input-wrap">
                 <input type="text" id="wptName" class="wpt-input" value="ADMUS" maxlength="10" autocomplete="off" spellcheck="false" />
                 <span class="input-unit">WPT</span>
+              </div>
+              <div class="wpt-lib-row">
+                <select id="wptLibSelect" aria-label="Saved waypoints"></select>
+                <button type="button" class="btn btn-sm" id="btnWptSave">Save</button>
+                <button type="button" class="btn btn-sm btn-del" id="btnWptDelete">Del</button>
               </div>
             </div>
 
@@ -1153,25 +1161,6 @@
 
     </section>
 
-    <!-- Model Assumptions -->
-    <details class="panel assumptions full-row">
-      <summary class="panel-header">
-        <h2 class="panel-title"><span class="dot"></span>MODEL ASSUMPTIONS &amp; LIMITS</h2>
-        <span class="field-hint">CROSS-CHECK TOOL — NOT AN FMS</span>
-      </summary>
-      <div class="panel-body assumptions-body">
-        <ul>
-          <li><b>Descent gradient:</b> fixed 3.0° geometric (318.4 ft/NM true height, ≈3.14 NM per 1,000 ft) in still air. No aircraft type, weight, cost index or idle-thrust model.</li>
-          <li><b>Speeds:</b> entered descent speed from TOD; below 10,000 ft the lower of descent speed and the entered speed limit (0 = no limit); entered crossing speed at the fix; 150 KIAS for final VS. No Mach segment above crossover; TAS only affects wind scaling.</li>
-          <li><b>Continuous descent:</b> no level segments. Every speed reduction is flown while descending on the entered decel path angle. Energy model: idle dissipates 318.4 ft of energy height per NM (the 3° path); a slowdown releases (TAS₁² − TAS₂²)/2g of kinetic energy, which adds ΔE ÷ 318.4 NM to the descent. The decel path angle changes where the slowdown sits, not the total TOD distance. Descent speed → limit speed is completed by 10,000 ft; then → crossing speed, completed at the fix. Speedbrake and drag devices are not modelled.</li>
-          <li><b>Wind:</b> along-track component varies linearly from surface wind (at threshold) to cruise wind (at cruise level). Each leg uses its mid-altitude wind. Final VS uses surface wind.</li>
-          <li><b>QNH:</b> applied to ΔH only when cruise is at or above the entered transition level (cruise read as a flight level, fix altitude on local QNH). Below TL, cruise is treated as a QNH altitude. Enter TL from ATIS/chart; it changes with location and QNH.</li>
-          <li><b>Temperature:</b> descent uses the FMC DES FORECASTS ISA DEV (rounded average of cruise SAT, optional mid level and airfield deviations; linear between points). Without a cruise SAT it falls back to the airfield deviation for the whole column. 0.4 % height change per °C. Airfield temperature alone sets the target-altitude correction and final V/S.</li>
-          <li><b>Target altitude:</b> indicated altitude that puts the aircraft on a 3° glide path (318.4 ft/NM × distance + TCH, temperature-corrected). Never lower than the charted altitude (cold-corrected when below ISA). Earth curvature and GS antenna offset not modelled.</li>
-          <li><b>Authority:</b> advisory only. Published procedure altitudes, ATC clearances and FMS/VNAV take precedence.</li>
-        </ul>
-      </div>
-    </details>
   </main>
 
   <footer class="footer-note">
@@ -1269,6 +1258,58 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {}
+      }
+
+      // =========================================================================
+      // SAVED WAYPOINT LIBRARY (all parameters per waypoint name)
+      // =========================================================================
+      const LIBRARY_KEY = 'htcalc_wpt_library_v1';
+      // Live/per-session values that stay as they are when a waypoint is loaded
+      const LIBRARY_EXCLUDE = ['imRwyDist', 'imGs', 'imAlt', 'theme'];
+
+      function readLibrary() {
+        try {
+          const lib = JSON.parse(localStorage.getItem(LIBRARY_KEY) || '{}');
+          return lib && typeof lib === 'object' ? lib : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function writeLibrary(lib) {
+        try {
+          localStorage.setItem(LIBRARY_KEY, JSON.stringify(lib));
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function snapshotParams() {
+        const snap = {};
+        for (const k of Object.keys(DEFAULT_STATE)) {
+          if (!LIBRARY_EXCLUDE.includes(k)) snap[k] = state[k];
+        }
+        return snap;
+      }
+
+      function flashStatus(text) {
+        const chip = document.getElementById('saveStatus');
+        chip.textContent = text;
+        clearTimeout(flashStatus.t);
+        flashStatus.t = setTimeout(() => { chip.textContent = 'OFFLINE • AUTO-SAVED'; }, 1800);
+      }
+
+      function renderLibrary(selectName) {
+        const lib = readLibrary();
+        const names = Object.keys(lib).sort();
+        const sel = document.getElementById('wptLibSelect');
+        const current = selectName !== undefined ? selectName : sel.value;
+        sel.innerHTML = `<option value="">${names.length ? `SAVED WAYPOINTS (${names.length})` : 'NO SAVED WAYPOINTS'}</option>` +
+          names.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n.replace(/</g, '&lt;')}</option>`).join('');
+        sel.value = names.includes(current) ? current : '';
+        const wpt = (state.wptName || '').trim().toUpperCase();
+        document.getElementById('btnWptSave').textContent = wpt && lib[wpt] ? 'Update' : 'Save';
       }
 
       // =========================================================================
@@ -2162,6 +2203,7 @@
       document.getElementById('wptName').addEventListener('input', (e) => {
         state.wptName = e.target.value.toUpperCase();
         updateUI();
+        renderLibrary();
       });
 
       ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'imRwyDist', 'imGs', 'descSpd', 'spdLimit', 'crossSpd', 'decelPathDeg', 'transLevel'].forEach(id => {
@@ -2180,6 +2222,47 @@
         applyTheme();
         saveState();
         if (lastVsdResult) renderVsd(lastVsdResult);
+      });
+
+      document.getElementById('btnWptSave').addEventListener('click', () => {
+        const name = (state.wptName || '').trim().toUpperCase();
+        if (!name) { flashStatus('ENTER WAYPOINT NAME'); return; }
+        const lib = readLibrary();
+        if (lib[name] && !confirm(`Overwrite saved waypoint ${name} with the current parameters?`)) return;
+        lib[name] = Object.assign(snapshotParams(), { wptName: name, savedAt: new Date().toISOString() });
+        if (!writeLibrary(lib)) { flashStatus('SAVE FAILED'); return; }
+        renderLibrary(name);
+        flashStatus(`SAVED ${name}`);
+      });
+
+      document.getElementById('wptLibSelect').addEventListener('change', (e) => {
+        const name = e.target.value;
+        if (!name) return;
+        const saved = readLibrary()[name];
+        if (!saved) return;
+        const keep = {};
+        for (const k of LIBRARY_EXCLUDE) keep[k] = state[k];
+        const params = {};
+        for (const k of Object.keys(DEFAULT_STATE)) {
+          if (!LIBRARY_EXCLUDE.includes(k) && saved[k] !== undefined) params[k] = saved[k];
+        }
+        state = Object.assign(cloneDefaults(), params, keep);
+        syncInputsFromState();
+        updateUI();
+        renderLibrary(name);
+        flashStatus(`LOADED ${name}`);
+      });
+
+      document.getElementById('btnWptDelete').addEventListener('click', () => {
+        const lib = readLibrary();
+        const sel = document.getElementById('wptLibSelect').value;
+        const name = sel || (state.wptName || '').trim().toUpperCase();
+        if (!name || !lib[name]) { flashStatus('SELECT A SAVED WAYPOINT'); return; }
+        if (!confirm(`Delete saved waypoint ${name}?`)) return;
+        delete lib[name];
+        writeLibrary(lib);
+        renderLibrary('');
+        flashStatus(`DELETED ${name}`);
       });
 
       document.getElementById('btnResetDefaults').addEventListener('click', () => {
@@ -2205,6 +2288,7 @@
 
       syncInputsFromState();
       updateUI();
+      renderLibrary('');
     })();
   </script>
 </body>
