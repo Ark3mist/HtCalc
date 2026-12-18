@@ -177,13 +177,22 @@
       display: grid;
       grid-template-columns: 390px minmax(0, 1fr);
       gap: 16px;
-      align-items: start;
+      align-items: stretch;
     }
+
+    /* Balanced columns: the VSD grows to fill the right column; the last input
+       panel stretches if the right column is the taller one. */
+    .inputs-column > .panel:last-child { flex: 1 1 auto; }
+    .vsd-panel { flex: 1 1 auto; display: flex; flex-direction: column; }
+    .vsd-panel .vsd-wrap { flex: 1 1 auto; display: flex; flex-direction: column; }
+    .vsd-canvas { position: relative; flex: 1 1 auto; min-height: 340px; }
+    .full-row { grid-column: 1 / -1; }
 
     @media (max-width: 1080px) {
       .container {
         grid-template-columns: 1fr;
       }
+      .vsd-canvas { flex: none; min-height: 0; aspect-ratio: 960 / 420; }
     }
 
     .inputs-column,
@@ -641,8 +650,10 @@
     }
 
     #vsdSvg {
+      position: absolute;
+      inset: 0;
       width: 100%;
-      height: auto;
+      height: 100%;
       display: block;
       user-select: none;
     }
@@ -758,7 +769,7 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="crossSpd">Crossing Speed</label>
+                <label for="crossSpd">Crossing Spd</label>
                 <span class="field-hint" id="crossSpdHint">AT FIX</span>
               </div>
               <div class="input-wrap" id="wrapCrossSpd">
@@ -769,7 +780,7 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="decelRate">Level Decel Rate</label>
+                <label for="decelRate">Decel Rate</label>
                 <span class="field-hint" id="decelDistHint">—</span>
               </div>
               <div class="input-wrap">
@@ -817,7 +828,7 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="cruiseWind">Cruise Wind (+HW/−TW)</label>
+                <label for="cruiseWind">Cruise Wind</label>
                 <span class="field-hint" id="cruiseWindHint">CALM</span>
               </div>
               <div class="input-wrap" id="wrapCruiseWind">
@@ -828,7 +839,7 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="surfWind">Surface Wind (+HW/−TW)</label>
+                <label for="surfWind">Surface Wind</label>
                 <span class="field-hint" id="surfWindHint">CALM</span>
               </div>
               <div class="input-wrap" id="wrapSurfWind">
@@ -850,7 +861,7 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="transLevel">Transition Level</label>
+                <label for="transLevel">Trans Level</label>
                 <span class="field-hint" id="transLevelHint">TL</span>
               </div>
               <div class="input-wrap">
@@ -968,7 +979,7 @@
       </div>
 
       <!-- Vertical Situation Display (Side-View Profile — Inline SVG) -->
-      <div class="panel">
+      <div class="panel vsd-panel">
         <div class="panel-header">
           <h2 class="panel-title"><span class="dot green"></span>VERTICAL SITUATION DISPLAY (SIDE-VIEW PROFILE)</h2>
           <span class="field-hint">NM FROM THR vs ALT (FT)</span>
@@ -981,31 +992,34 @@
             <span class="legend-item"><span class="legend-swatch" style="background:#fbbf24;"></span>Decel to Crossing Speed</span>
             <span class="legend-item"><span class="legend-swatch" style="background:repeating-linear-gradient(90deg,#a78bfa 0 2px,transparent 2px 6px);"></span>Transition Level</span>
           </div>
-          <svg id="vsdSvg" viewBox="0 0 960 390" role="img" aria-label="Vertical Situation Display side-view descent profile"></svg>
+          <div class="vsd-canvas" id="vsdCanvas">
+            <svg id="vsdSvg" viewBox="0 0 960 390" role="img" aria-label="Vertical Situation Display side-view descent profile"></svg>
+          </div>
         </div>
       </div>
 
-      <!-- Model Assumptions -->
-      <details class="panel assumptions">
-        <summary class="panel-header">
-          <h2 class="panel-title"><span class="dot"></span>MODEL ASSUMPTIONS &amp; LIMITS</h2>
-          <span class="field-hint">CROSS-CHECK TOOL — NOT AN FMS</span>
-        </summary>
-        <div class="panel-body assumptions-body">
-          <ul>
-            <li><b>Descent gradient:</b> fixed 3.0° geometric (318.4 ft/NM true height, ≈3.14 NM per 1,000 ft) in still air. No aircraft type, weight, cost index or idle-thrust model.</li>
-            <li><b>Speeds:</b> 280 KIAS above 10,000 ft, 250 KIAS below, entered crossing speed at the fix, 150 KIAS for final VS. No Mach segment; TAS only affects wind scaling.</li>
-            <li><b>Decel:</b> flown level at the entered rate (kt per NM; ~10 clean idle, more with speedbrake/flap). 280→250 kt at 10,000 ft when descending through it; descent speed → crossing speed at target altitude, ending at the fix.</li>
-            <li><b>Wind:</b> along-track component varies linearly from surface wind (at threshold) to cruise wind (at cruise level). Each leg uses its mid-altitude wind. Final VS uses surface wind.</li>
-            <li><b>QNH:</b> applied to ΔH only when cruise is at or above the entered transition level (cruise read as a flight level, fix altitude on local QNH). Below TL, cruise is treated as a QNH altitude. Enter TL from ATIS/chart; it changes with location and QNH.</li>
-            <li><b>Temperature:</b> surface ISA deviation assumed constant through the column; 0.4 % height change per °C. Real deviation aloft and inversions are not modelled.</li>
-            <li><b>Target altitude:</b> indicated altitude that puts the aircraft on a 3° glide path (318.4 ft/NM × distance + TCH, temperature-corrected). Never lower than the charted altitude (cold-corrected when below ISA). Earth curvature and GS antenna offset not modelled.</li>
-            <li><b>Authority:</b> advisory only. Published procedure altitudes, ATC clearances and FMS/VNAV take precedence.</li>
-          </ul>
-        </div>
-      </details>
 
     </section>
+
+    <!-- Model Assumptions -->
+    <details class="panel assumptions full-row">
+      <summary class="panel-header">
+        <h2 class="panel-title"><span class="dot"></span>MODEL ASSUMPTIONS &amp; LIMITS</h2>
+        <span class="field-hint">CROSS-CHECK TOOL — NOT AN FMS</span>
+      </summary>
+      <div class="panel-body assumptions-body">
+        <ul>
+          <li><b>Descent gradient:</b> fixed 3.0° geometric (318.4 ft/NM true height, ≈3.14 NM per 1,000 ft) in still air. No aircraft type, weight, cost index or idle-thrust model.</li>
+          <li><b>Speeds:</b> 280 KIAS above 10,000 ft, 250 KIAS below, entered crossing speed at the fix, 150 KIAS for final VS. No Mach segment; TAS only affects wind scaling.</li>
+          <li><b>Decel:</b> flown level at the entered rate (kt per NM; ~10 clean idle, more with speedbrake/flap). 280→250 kt at 10,000 ft when descending through it; descent speed → crossing speed at target altitude, ending at the fix.</li>
+          <li><b>Wind:</b> along-track component varies linearly from surface wind (at threshold) to cruise wind (at cruise level). Each leg uses its mid-altitude wind. Final VS uses surface wind.</li>
+          <li><b>QNH:</b> applied to ΔH only when cruise is at or above the entered transition level (cruise read as a flight level, fix altitude on local QNH). Below TL, cruise is treated as a QNH altitude. Enter TL from ATIS/chart; it changes with location and QNH.</li>
+          <li><b>Temperature:</b> surface ISA deviation assumed constant through the column; 0.4 % height change per °C. Real deviation aloft and inversions are not modelled.</li>
+          <li><b>Target altitude:</b> indicated altitude that puts the aircraft on a 3° glide path (318.4 ft/NM × distance + TCH, temperature-corrected). Never lower than the charted altitude (cold-corrected when below ISA). Earth curvature and GS antenna offset not modelled.</li>
+          <li><b>Authority:</b> advisory only. Published procedure altitudes, ATC clearances and FMS/VNAV take precedence.</li>
+        </ul>
+      </div>
+    </details>
   </main>
 
   <footer class="footer-note">
@@ -1410,10 +1424,15 @@
       // =========================================================================
       // VERTICAL SITUATION DISPLAY (INLINE SVG)
       // =========================================================================
+      let lastVsdResult = null;
+
       function renderVsd(r) {
         const svg = document.getElementById('vsdSvg');
+        lastVsdResult = r;
         const W = 960;
-        const H = 390;
+        const cw = svg.clientWidth, ch = svg.clientHeight;
+        const H = cw > 0 && ch > 0 ? Math.round(Math.max(330, Math.min(900, W * ch / cw))) : 390;
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const padL = 64;
         const padR = 36;
         const padT = 36;
@@ -1619,7 +1638,7 @@
           ? `ΔH ${Math.round(r.rawBaroDeltaH).toLocaleString()} FT`
           : 'INVALID ΔH';
 
-        const windTxt = (w) => Math.abs(w) < 0.5 ? 'CALM' : (w > 0 ? `${Math.round(w)} KT HW` : `${Math.round(Math.abs(w))} KT TW`);
+        const windTxt = (w) => Math.abs(w) < 0.5 ? '+HW / −TW' : (w > 0 ? `${Math.round(w)} KT HW` : `${Math.round(Math.abs(w))} KT TW`);
         document.getElementById('cruiseWindHint').textContent = windTxt(r.cruiseWind);
         document.getElementById('surfWindHint').textContent = windTxt(r.surfWind);
         document.getElementById('transLevelHint').textContent = r.qnhApplied ? 'CRUISE = FL' : 'CRUISE = ALT';
@@ -1744,6 +1763,15 @@
         chip.textContent = 'DEFAULTS RESTORED';
         setTimeout(() => { chip.textContent = 'OFFLINE • AUTO-SAVED'; }, 1800);
       });
+
+      // Re-render the VSD when its box changes size so it always fills the column
+      if (typeof ResizeObserver !== 'undefined') {
+        let rafId = 0;
+        new ResizeObserver(() => {
+          cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(() => { if (lastVsdResult) renderVsd(lastVsdResult); });
+        }).observe(document.getElementById('vsdCanvas'));
+      }
 
       window.HtCalcFixEngine = { compute };
 
