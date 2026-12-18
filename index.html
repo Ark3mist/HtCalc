@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>HtCalc — Aircraft Descent, Deceleration &amp; 3° ILS Intercept Calculator</title>
-  <meta name="description" content="100% offline cockpit-grade aircraft descent, deceleration, and 3-degree ILS glideslope intercept calculator with ISA/QNH/wind physics and vertical profile display." />
+  <title>HtCalc — Fix-Anchored Backward TOD &amp; 3° ILS Calculator</title>
+  <meta name="description" content="100% offline cockpit-grade fix-anchored backward Top of Descent (TOD) and 3-degree ILS glide path calculator with EFIS Vertical Situation Display." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230c121b'/%3E%3Cpath d='M3 7h6l9 10h3' fill='none' stroke='%2338bdf8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='9' cy='7' r='2.5' fill='%23fbbf24'/%3E%3Ccircle cx='18' cy='17' r='2.5' fill='%234ade80'/%3E%3C/svg%3E" />
   <style>
     :root {
@@ -21,7 +21,6 @@
       --text-secondary: #94a3b8;
       --text-muted: #64748b;
 
-      /* EFIS Semantic Colors */
       --efis-cyan: #38bdf8;
       --efis-cyan-dim: rgba(56, 189, 248, 0.14);
       --efis-green: #22c55e;
@@ -33,7 +32,6 @@
       --efis-red: #ef4444;
       --efis-red-bright: #f87171;
       --efis-red-dim: rgba(239, 68, 68, 0.15);
-      --efis-magenta: #e879f9;
 
       --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -41,7 +39,7 @@
       --radius-sm: 6px;
       --radius-md: 10px;
       --radius-lg: 14px;
-      --touch-min: 44px;
+      --touch-min: 46px;
     }
 
     *, *::before, *::after {
@@ -60,7 +58,7 @@
       min-height: 100vh;
     }
 
-    /* Header Bar */
+    /* Header */
     .topbar {
       position: sticky;
       top: 0;
@@ -72,7 +70,7 @@
     }
 
     .topbar-inner {
-      max-width: 1480px;
+      max-width: 1420px;
       margin: 0 auto;
       display: flex;
       align-items: center;
@@ -112,7 +110,7 @@
     .brand-tag {
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--efis-cyan);
       background: var(--efis-cyan-dim);
       padding: 2px 7px;
@@ -130,7 +128,6 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
     }
 
     .status-chip {
@@ -139,7 +136,7 @@
       color: var(--efis-green-bright);
       background: var(--efis-green-dim);
       border: 1px solid rgba(34, 197, 94, 0.3);
-      padding: 5px 10px;
+      padding: 6px 10px;
       border-radius: 6px;
       letter-spacing: 0.04em;
       white-space: nowrap;
@@ -153,61 +150,51 @@
       min-height: 38px;
       padding: 0 14px;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--bg-elevated);
-      color: var(--text-primary);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      background: rgba(245, 158, 11, 0.08);
+      color: var(--efis-amber-bright);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .btn:hover {
-      background: var(--bg-hover);
-      border-color: var(--efis-cyan);
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--efis-amber-bright);
     }
 
     .btn:active {
       transform: translateY(1px);
     }
 
-    .btn-danger {
-      color: var(--efis-amber-bright);
-      border-color: rgba(245, 158, 11, 0.4);
-      background: rgba(245, 158, 11, 0.08);
-    }
-
-    .btn-danger:hover {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: var(--efis-amber-bright);
-    }
-
-    .btn-sm {
-      min-height: 34px;
-      padding: 0 10px;
-      font-size: 12px;
-    }
-
-    /* Main Workspace Layout */
+    /* Main Single-Screen Grid */
     .container {
-      max-width: 1480px;
+      max-width: 1420px;
       margin: 0 auto;
       padding: 16px;
       display: grid;
-      grid-template-columns: 380px minmax(0, 1fr);
+      grid-template-columns: 390px minmax(0, 1fr);
       gap: 16px;
       align-items: start;
     }
 
-    @media (max-width: 1120px) {
+    @media (max-width: 1080px) {
       .container {
         grid-template-columns: 1fr;
       }
     }
 
-    /* Panel / Card */
+    .inputs-column,
+    .outputs-column {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* Panel */
     .panel {
       background: var(--bg-panel);
       border: 1px solid var(--border-subtle);
@@ -216,7 +203,7 @@
     }
 
     .panel-header {
-      padding: 12px 16px;
+      padding: 11px 16px;
       background: var(--bg-elevated);
       border-bottom: 1px solid var(--border-subtle);
       display: flex;
@@ -235,6 +222,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      white-space: nowrap;
     }
 
     .panel-title .dot {
@@ -242,37 +230,25 @@
       height: 7px;
       border-radius: 50%;
       background: var(--efis-cyan);
+      flex-shrink: 0;
+    }
+
+    .panel-title .dot.green {
+      background: var(--efis-green-bright);
     }
 
     .panel-body {
       padding: 14px 16px;
     }
 
-    .inputs-column {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .outputs-column {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      min-width: 0;
-    }
-
-    /* Form Controls */
+    /* Form Fields */
     .field-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
     }
 
-    .field-grid.cols-1 {
-      grid-template-columns: 1fr;
-    }
-
-    @media (max-width: 520px) {
+    @media (max-width: 480px) {
       .field-grid {
         grid-template-columns: 1fr;
       }
@@ -282,6 +258,10 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
+    }
+
+    .field.span-2 {
+      grid-column: 1 / -1;
     }
 
     .field-label-row {
@@ -301,12 +281,13 @@
     .field-hint {
       font-family: var(--font-mono);
       font-size: 11px;
+      font-weight: 600;
       color: var(--efis-green-bright);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .input-wrap {
-      position: relative;
       display: flex;
       align-items: stretch;
       background: var(--bg-input);
@@ -331,8 +312,7 @@
       border-color: var(--efis-amber);
     }
 
-    .input-wrap input[type="number"],
-    .input-wrap input[type="text"] {
+    .input-wrap input {
       width: 100%;
       min-width: 0;
       border: none;
@@ -340,19 +320,25 @@
       background: transparent;
       color: var(--efis-cyan);
       font-family: var(--font-mono);
-      font-size: 16px;
-      font-weight: 600;
+      font-size: 17px;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
-      padding: 8px 10px;
+      padding: 8px 11px;
+    }
+
+    .input-wrap input.wpt-input {
+      color: var(--efis-green-bright);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
     }
 
     .input-unit {
       display: flex;
       align-items: center;
-      padding: 0 10px;
+      padding: 0 11px;
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-muted);
       background: rgba(255, 255, 255, 0.02);
       border-left: 1px solid var(--border-subtle);
@@ -362,19 +348,13 @@
 
     /* Segmented Toggle */
     .seg-toggle {
-      display: inline-flex;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       background: var(--bg-input);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-sm);
-      padding: 2px;
-      gap: 2px;
-    }
-
-    .seg-toggle.full {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: 1fr;
-      width: 100%;
+      padding: 3px;
+      gap: 3px;
     }
 
     .seg-toggle button {
@@ -383,20 +363,14 @@
       background: transparent;
       color: var(--text-secondary);
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
+      min-height: 40px;
       padding: 6px 8px;
-      min-height: 30px;
       border-radius: 4px;
       cursor: pointer;
-      letter-spacing: 0.03em;
       white-space: nowrap;
       transition: background 0.15s ease, color 0.15s ease;
-    }
-
-    .seg-toggle.tall button {
-      min-height: 38px;
-      font-size: 12px;
     }
 
     .seg-toggle button.active {
@@ -404,8 +378,37 @@
       color: #04101a;
     }
 
-    /* Inline Telemetry Strip */
-    .env-readout-strip {
+    /* Anchor Target Banner inside Input Panel */
+    .anchor-computed-bar {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--efis-green-dim);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .anchor-computed-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #bbf7d0;
+    }
+
+    .anchor-computed-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--efis-green-bright);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Environment Telemetry Strip */
+    .env-strip {
       margin-top: 12px;
       padding: 10px 12px;
       border-radius: var(--radius-sm);
@@ -431,85 +434,16 @@
 
     .env-stat-val {
       font-family: var(--font-mono);
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       color: var(--efis-green-bright);
     }
 
-    .env-stat-val.amber { color: var(--efis-amber-bright); }
     .env-stat-val.cyan { color: var(--efis-cyan); }
+    .env-stat-val.amber { color: var(--efis-amber-bright); }
 
-    /* Switch Row */
-    .switch-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      background: var(--bg-input);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sm);
-      margin-top: 10px;
-    }
-
-    .switch-label {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .switch-sub {
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .checkbox-toggle {
-      position: relative;
-      width: 44px;
-      height: 24px;
-      flex-shrink: 0;
-    }
-
-    .checkbox-toggle input {
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-
-    .checkbox-slider {
-      position: absolute;
-      inset: 0;
-      cursor: pointer;
-      background: #1e293b;
-      border: 1px solid var(--border-strong);
-      border-radius: 24px;
-      transition: 0.2s;
-    }
-
-    .checkbox-slider::before {
-      content: "";
-      position: absolute;
-      height: 18px;
-      width: 18px;
-      left: 2px;
-      top: 2px;
-      background: #cbd5e1;
-      border-radius: 50%;
-      transition: 0.2s;
-    }
-
-    .checkbox-toggle input:checked + .checkbox-slider {
-      background: var(--efis-cyan-dim);
-      border-color: var(--efis-cyan);
-    }
-
-    .checkbox-toggle input:checked + .checkbox-slider::before {
-      transform: translateX(20px);
-      background: var(--efis-cyan);
-    }
-
-    /* Warnings / Threat Traps Banner */
+    /* Warnings Stack */
     .warnings-stack {
       display: flex;
       flex-direction: column;
@@ -567,20 +501,14 @@
       color: #ffffff;
     }
 
-    /* Hero Metrics Grid */
+    /* 3 Hero Output Cards */
     .hero-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
     }
 
-    @media (max-width: 1300px) {
-      .hero-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 560px) {
+    @media (max-width: 780px) {
       .hero-grid {
         grid-template-columns: 1fr;
       }
@@ -590,11 +518,11 @@
       background: var(--bg-panel);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-lg);
-      padding: 14px 16px;
+      padding: 15px 16px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
     }
 
     .hero-label {
@@ -606,13 +534,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
 
     .hero-main {
       font-family: var(--font-mono);
-      font-size: 30px;
-      font-weight: 700;
-      line-height: 1.1;
+      font-size: 34px;
+      font-weight: 800;
+      line-height: 1.08;
       letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
       color: var(--efis-green-bright);
@@ -623,17 +552,23 @@
     .hero-main.red { color: var(--efis-red-bright); }
 
     .hero-unit {
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 15px;
+      font-weight: 700;
       color: var(--text-secondary);
-      margin-left: 3px;
+      margin-left: 4px;
+    }
+
+    .hero-caption {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 3px;
     }
 
     .hero-sub-list {
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      padding-top: 8px;
+      gap: 5px;
+      padding-top: 9px;
       border-top: 1px solid var(--border-subtle);
     }
 
@@ -659,21 +594,21 @@
     .hero-sub-row .v.green { color: var(--efis-green-bright); }
     .hero-sub-row .v.cyan { color: var(--efis-cyan); }
     .hero-sub-row .v.amber { color: var(--efis-amber-bright); }
-    .hero-sub-row .v.red { color: var(--efis-red-bright); }
 
     .delta-note {
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--efis-amber-bright);
       background: var(--efis-amber-dim);
-      padding: 5px 8px;
+      padding: 6px 8px;
       border-radius: 5px;
       line-height: 1.35;
+      margin-top: 2px;
     }
 
-    /* SVG Vertical Profile Container */
+    /* Vertical Situation Display (SVG) */
     .vsd-wrap {
-      padding: 12px 14px 10px;
+      padding: 12px 14px 12px;
       background: #070b12;
     }
 
@@ -681,7 +616,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 14px;
+      gap: 16px;
       padding: 0 2px 10px;
       font-size: 11px;
       color: var(--text-secondary);
@@ -691,18 +626,18 @@
     .legend-item {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
     }
 
     .legend-swatch {
-      width: 16px;
+      width: 18px;
       height: 3px;
       border-radius: 2px;
       display: inline-block;
     }
 
     .legend-swatch.dashed {
-      background: repeating-linear-gradient(90deg, #94a3b8 0 4px, transparent 4px 8px);
+      background: repeating-linear-gradient(90deg, #94a3b8 0 5px, transparent 5px 9px);
     }
 
     #vsdSvg {
@@ -712,173 +647,9 @@
       user-select: none;
     }
 
-    /* Tables */
-    .table-scroll {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    table.efis-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-variant-numeric: tabular-nums;
-    }
-
-    table.efis-table th {
-      text-align: left;
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-      padding: 8px 6px;
-      background: rgba(255, 255, 255, 0.02);
-      border-bottom: 1px solid var(--border-subtle);
-      white-space: nowrap;
-    }
-
-    table.efis-table th.num,
-    table.efis-table td.num {
-      text-align: right;
-    }
-
-    table.efis-table td {
-      padding: 8px 6px;
-      border-bottom: 1px solid rgba(30, 42, 59, 0.65);
-      font-size: 12px;
-      white-space: nowrap;
-    }
-
-    table.efis-table td:first-child {
-      white-space: normal;
-      min-width: 118px;
-      line-height: 1.3;
-    }
-
-    table.efis-table tbody tr:hover {
-      background: rgba(56, 189, 248, 0.05);
-    }
-
-    table.efis-table tbody tr.leg-ils {
-      background: rgba(34, 197, 94, 0.06);
-    }
-
-    table.efis-table tbody tr.leg-decel {
-      background: rgba(245, 158, 11, 0.05);
-    }
-
-    table.efis-table tfoot td {
-      padding: 11px 12px;
-      background: var(--bg-elevated);
-      border-top: 1px solid var(--border-strong);
-      font-family: var(--font-mono);
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
-    .mono {
-      font-family: var(--font-mono);
-    }
-
-    .val-cyan { color: var(--efis-cyan); font-weight: 600; }
-    .val-green { color: var(--efis-green-bright); font-weight: 600; }
-    .val-amber { color: var(--efis-amber-bright); font-weight: 600; }
-    .val-red { color: var(--efis-red-bright); font-weight: 700; }
-    .val-muted { color: var(--text-secondary); }
-
-    .config-pill {
-      display: inline-block;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: rgba(148, 163, 184, 0.14);
-      color: var(--text-primary);
-    }
-
-    .config-pill.flaps {
-      background: var(--efis-amber-dim);
-      color: var(--efis-amber-bright);
-    }
-
-    .config-pill.ils {
-      background: var(--efis-green-dim);
-      color: var(--efis-green-bright);
-    }
-
-    /* Flap Schedule Editor Table */
-    .flap-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 8px;
-    }
-
-    .flap-table th {
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted);
-      text-align: left;
-      padding: 6px 4px;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .flap-table td {
-      padding: 5px 4px;
-      vertical-align: middle;
-    }
-
-    .flap-input {
-      width: 100%;
-      min-height: 36px;
-      background: var(--bg-input);
-      border: 1px solid var(--border-strong);
-      border-radius: 5px;
-      color: var(--efis-cyan);
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 4px 8px;
-      outline: none;
-    }
-
-    .flap-input:focus {
-      border-color: var(--efis-cyan);
-    }
-
-    .flap-input.name-in {
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-    }
-
-    .btn-icon {
-      appearance: none;
-      width: 34px;
-      height: 36px;
-      border-radius: 5px;
-      border: 1px solid var(--border-subtle);
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 16px;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-    }
-
-    .btn-icon:hover {
-      border-color: var(--efis-red);
-      color: var(--efis-red-bright);
-      background: var(--efis-red-dim);
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
     .footer-note {
-      max-width: 1480px;
-      margin: 4px auto 24px;
+      max-width: 1420px;
+      margin: 2px auto 20px;
       padding: 0 16px;
       font-size: 11px;
       color: var(--text-muted);
@@ -902,36 +673,90 @@
           </svg>
         </div>
         <div>
-          <h1>HTCALC <span class="brand-tag">EFIS VSD</span></h1>
-          <div class="brand-sub">Descent, Deceleration &amp; 3° ILS Intercept Energy Calculator</div>
+          <h1>HTCALC <span class="brand-tag">FIX-ANCHORED TOD</span></h1>
+          <div class="brand-sub">Fix-Anchored Backward Top of Descent &amp; 3° ILS Calculator</div>
         </div>
       </div>
       <div class="topbar-actions">
         <span class="status-chip" id="saveStatus">OFFLINE • AUTO-SAVED</span>
-        <button type="button" class="btn btn-danger" id="btnResetDefaults">Reset Defaults</button>
+        <button type="button" class="btn" id="btnResetDefaults">Reset Defaults</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- LEFT COLUMN: INPUTS -->
-    <section class="inputs-column" aria-label="Flight and Airframe Inputs">
+    <!-- LEFT COLUMN: MINIMAL INPUTS -->
+    <section class="inputs-column" aria-label="Flight Inputs">
 
-      <!-- 1. DESCENT START & TARGET INTERCEPT -->
+      <!-- TARGET FIX (ANCHOR) -->
       <div class="panel">
         <div class="panel-header">
-          <h2 class="panel-title"><span class="dot"></span>1. Descent &amp; Target</h2>
-          <div class="seg-toggle" role="group" aria-label="Reference Point">
-            <button type="button" id="refInterceptBtn" class="active" data-ref="intercept">From FAF</button>
-            <button type="button" id="refThresholdBtn" data-ref="threshold">From THR</button>
-          </div>
+          <h2 class="panel-title"><span class="dot green"></span>Target Fix (Anchor)</h2>
+          <span class="field-hint" id="anchorRateHint">318.4 FT/NM</span>
         </div>
         <div class="panel-body">
           <div class="field-grid">
+            <div class="field span-2">
+              <div class="field-label-row">
+                <label for="wptName">Waypoint Name</label>
+                <span class="field-hint">3° ILS ANCHOR</span>
+              </div>
+              <div class="input-wrap">
+                <input type="text" id="wptName" class="wpt-input" value="ADMUS" maxlength="10" autocomplete="off" spellcheck="false" />
+                <span class="input-unit">WPT</span>
+              </div>
+            </div>
+
             <div class="field">
               <div class="field-label-row">
-                <label for="cruiseAlt">Cruise / Initial Alt</label>
-                <span class="field-hint" id="cruiseFlHint">FL350</span>
+                <label for="fixDist">Dist to Threshold</label>
+              </div>
+              <div class="input-wrap" id="wrapFixDist">
+                <input type="number" id="fixDist" value="15.0" step="0.5" min="0.5" max="60" inputmode="decimal" />
+                <span class="input-unit">NM</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="thrElev">Threshold Elev</label>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="thrElev" value="0" step="50" min="-1500" max="15000" inputmode="numeric" />
+                <span class="input-unit">FT</span>
+              </div>
+            </div>
+
+            <div class="field span-2">
+              <div class="field-label-row">
+                <label>Anchor Altitude Calculation Mode</label>
+              </div>
+              <div class="seg-toggle" role="group" aria-label="Anchor Mode">
+                <button type="button" id="modeExactBtn" class="active">Exact 3° Geometric</button>
+                <button type="button" id="mode3to1Btn">3:1 Rule</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="anchor-computed-bar">
+            <span class="anchor-computed-label" id="anchorComputedLabel">TARGET CROSSING AT ADMUS</span>
+            <span class="anchor-computed-val" id="anchorComputedVal">4,776 FT</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CURRENT / DESCENT STATE -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title"><span class="dot"></span>Current / Descent State</h2>
+          <span class="field-hint" id="cruiseFlHint">FL350</span>
+        </div>
+        <div class="panel-body">
+          <div class="field-grid">
+            <div class="field span-2">
+              <div class="field-label-row">
+                <label for="cruiseAlt">Current Altitude / Cruise Level</label>
+                <span class="field-hint" id="altToLoseHint">ΔH 30,224 FT</span>
               </div>
               <div class="input-wrap" id="wrapCruiseAlt">
                 <input type="number" id="cruiseAlt" value="35000" step="500" min="0" max="60000" inputmode="numeric" />
@@ -941,83 +766,23 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="initSpeed">Initial Speed</label>
-                <div class="seg-toggle" role="group" aria-label="Speed Unit">
-                  <button type="button" id="spdMachBtn" class="active" data-spd="mach">MACH</button>
-                  <button type="button" id="spdKiasBtn" data-spd="kias">KIAS</button>
-                </div>
+                <label for="windComp">Wind (+HW/−TW)</label>
+                <span class="field-hint" id="windTagHint">CALM</span>
               </div>
-              <div class="input-wrap" id="wrapInitSpeed">
-                <input type="number" id="initSpeed" value="0.78" step="0.01" min="0.2" max="0.99" inputmode="decimal" />
-                <span class="input-unit" id="initSpeedUnit">M</span>
+              <div class="input-wrap" id="wrapWind">
+                <input type="number" id="windComp" value="0" step="5" min="-250" max="250" inputmode="numeric" />
+                <span class="input-unit">KT</span>
               </div>
             </div>
 
             <div class="field">
               <div class="field-label-row">
-                <label for="interceptAlt">ILS Intercept Alt</label>
-                <span class="field-hint" id="interceptAglHint">3000 AGL</span>
-              </div>
-              <div class="input-wrap" id="wrapInterceptAlt">
-                <input type="number" id="interceptAlt" value="3000" step="100" min="0" max="25000" inputmode="numeric" />
-                <span class="input-unit">FT</span>
-              </div>
-            </div>
-
-            <div class="field">
-              <div class="field-label-row">
-                <label for="interceptDist">FAF / Intercept Dist</label>
-                <span class="field-hint" id="fafAngleHint">3.00° GS</span>
-              </div>
-              <div class="input-wrap" id="wrapInterceptDist">
-                <input type="number" id="interceptDist" value="9.4" step="0.1" min="1" max="30" inputmode="decimal" />
-                <span class="input-unit">NM</span>
-              </div>
-            </div>
-
-            <div class="field">
-              <div class="field-label-row">
-                <label for="interceptSpeed">Target Intercept Spd</label>
-                <span class="field-hint" id="interceptTasHint">168 TAS</span>
-              </div>
-              <div class="input-wrap" id="wrapInterceptSpeed">
-                <input type="number" id="interceptSpeed" value="160" step="5" min="80" max="300" inputmode="numeric" />
-                <span class="input-unit">KIAS</span>
-              </div>
-            </div>
-
-            <div class="field">
-              <div class="field-label-row">
-                <label for="fieldElev">Field / THR Elev</label>
-                <span class="field-hint">MSL</span>
-              </div>
-              <div class="input-wrap" id="wrapFieldElev">
-                <input type="number" id="fieldElev" value="0" step="50" min="-1500" max="15000" inputmode="numeric" />
-                <span class="input-unit">FT</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. ENVIRONMENT -->
-      <div class="panel">
-        <div class="panel-header">
-          <h2 class="panel-title"><span class="dot"></span>2. Environment (QNH / Temp / Wind)</h2>
-        </div>
-        <div class="panel-body">
-          <div class="field-grid">
-            <div class="field">
-              <div class="field-label-row">
-                <label for="qnhVal">Destination QNH</label>
-                <div class="seg-toggle" role="group" aria-label="QNH Unit">
-                  <button type="button" id="qnhHpaBtn" class="active" data-qnh="hpa">hPa</button>
-                  <button type="button" id="qnhInhgBtn" data-qnh="inhg">inHg</button>
-                </div>
+                <label for="qnhHpa">Destination QNH</label>
+                <span class="field-hint" id="qnhTagHint">STD</span>
               </div>
               <div class="input-wrap" id="wrapQnh">
-                <input type="number" id="qnhVal" value="1013" step="1" inputmode="decimal" />
-                <span class="input-unit" id="qnhUnit">hPa</span>
+                <input type="number" id="qnhHpa" value="1013" step="1" min="850" max="1100" inputmode="numeric" />
+                <span class="input-unit">hPa</span>
               </div>
             </div>
 
@@ -1026,7 +791,7 @@
                 <label for="surfTemp">Surface Temp</label>
                 <span class="field-hint" id="isaDevHint">ISA +0°C</span>
               </div>
-              <div class="input-wrap" id="wrapTemp">
+              <div class="input-wrap">
                 <input type="number" id="surfTemp" value="15" step="1" min="-65" max="60" inputmode="numeric" />
                 <span class="input-unit">°C</span>
               </div>
@@ -1034,273 +799,112 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="transAlt">Transition Alt</label>
-                <span class="field-hint" id="taAppliedHint">STD→QNH</span>
+                <label for="decelBuffer">Decel / Flap Buffer</label>
+                <span class="field-hint">PRE-FIX</span>
               </div>
               <div class="input-wrap">
-                <input type="number" id="transAlt" value="10000" step="1000" min="1000" max="25000" inputmode="numeric" />
-                <span class="input-unit">FT</span>
-              </div>
-            </div>
-
-            <div class="field">
-              <div class="field-label-row">
-                <label>Wind Input Mode</label>
-              </div>
-              <div class="seg-toggle full tall" role="group" aria-label="Wind Input Mode">
-                <button type="button" id="windDirectBtn" class="active" data-wind="direct">HW / TW</button>
-                <button type="button" id="windVectorBtn" data-wind="vector">Vector</button>
+                <input type="number" id="decelBuffer" value="5.0" step="0.5" min="0" max="30" inputmode="decimal" />
+                <span class="input-unit">NM</span>
               </div>
             </div>
           </div>
 
-          <!-- Direct Wind -->
-          <div class="field-grid cols-1" id="windDirectGroup" style="margin-top: 12px;">
-            <div class="field">
-              <div class="field-label-row">
-                <label for="windComponent">Wind Component (+ Headwind / − Tailwind)</label>
-                <span class="field-hint" id="windCompTag">CALM</span>
-              </div>
-              <div class="input-wrap" id="wrapWindComp">
-                <input type="number" id="windComponent" value="0" step="5" min="-250" max="250" inputmode="numeric" />
-                <span class="input-unit">KT</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Vector Wind -->
-          <div class="field-grid" id="windVectorGroup" style="margin-top: 12px; display: none;">
-            <div class="field">
-              <div class="field-label-row">
-                <label for="windDir">Wind Direction</label>
-                <span class="field-hint">FROM</span>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="windDir" value="270" step="5" min="0" max="360" inputmode="numeric" />
-                <span class="input-unit">°</span>
-              </div>
-            </div>
-            <div class="field">
-              <div class="field-label-row">
-                <label for="windSpd">Wind Speed</label>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="windSpd" value="20" step="5" min="0" max="250" inputmode="numeric" />
-                <span class="input-unit">KT</span>
-              </div>
-            </div>
-            <div class="field" style="grid-column: 1 / -1;">
-              <div class="field-label-row">
-                <label for="rwyHdg">Runway / Approach Track Heading</label>
-                <span class="field-hint" id="vecResultHint">HW 0 / XW 0</span>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="rwyHdg" value="270" step="1" min="0" max="360" inputmode="numeric" />
-                <span class="input-unit">°</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Environment Telemetry Strip -->
-          <div class="env-readout-strip">
+          <div class="env-strip">
             <div class="env-stat">
-              <span class="env-stat-label">QNH PA Offset</span>
-              <span class="env-stat-val cyan" id="statQnhDelta">0 ft</span>
+              <span class="env-stat-label">QNH ΔH Adj</span>
+              <span class="env-stat-val cyan" id="statQnhAdj">0 ft</span>
             </div>
             <div class="env-stat">
               <span class="env-stat-label">Temp Alt Factor</span>
               <span class="env-stat-val" id="statTempFactor">1.000 (0%)</span>
             </div>
             <div class="env-stat">
-              <span class="env-stat-label">Eff. Wind Comp</span>
-              <span class="env-stat-val" id="statEffWind">0 kt</span>
+              <span class="env-stat-label">Final 3° VS</span>
+              <span class="env-stat-val" id="statFinalVs">−780 fpm</span>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. CONFIGURATION & DECELERATION PROFILE -->
-      <div class="panel">
-        <div class="panel-header">
-          <h2 class="panel-title"><span class="dot"></span>3. Config &amp; Decel Profile</h2>
-          <span class="field-hint">AUTO-PERSISTED</span>
-        </div>
-        <div class="panel-body">
-          <div class="field-grid">
-            <div class="field">
-              <div class="field-label-row">
-                <label for="cleanDescentSpd">Clean Descent Spd</label>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="cleanDescentSpd" value="280" step="5" min="150" max="360" inputmode="numeric" />
-                <span class="input-unit">KIAS</span>
-              </div>
-            </div>
-
-            <div class="field">
-              <div class="field-label-row">
-                <label>Decel Strategy</label>
-              </div>
-              <div class="seg-toggle full tall" role="group" aria-label="Deceleration Mode">
-                <button type="button" id="decelLevelBtn" class="active" data-decel="level">Level-Off</button>
-                <button type="button" id="decelCdaBtn" data-decel="cda">Continuous</button>
-              </div>
-            </div>
-
-            <div class="field">
-              <div class="field-label-row">
-                <label for="cleanDecelRate">Clean Level Decel</label>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="cleanDecelRate" value="1.0" step="0.1" min="0.2" max="5.0" inputmode="decimal" />
-                <span class="input-unit">NM/10kt</span>
-              </div>
-            </div>
-
-            <div class="field">
-              <div class="field-label-row">
-                <label for="dirtyDecelRate">Dirty / 3° Decel</label>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="dirtyDecelRate" value="0.5" step="0.1" min="0.1" max="5.0" inputmode="decimal" />
-                <span class="input-unit">NM/10kt</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="switch-row">
-            <div>
-              <div class="switch-label">10,000 ft / 250 KIAS Speed Limit</div>
-              <div class="switch-sub">Insert deceleration gate to 250 kt at 10,000 ft</div>
-            </div>
-            <label class="checkbox-toggle" aria-label="Toggle 10,000 ft 250 knot speed limit">
-              <input type="checkbox" id="speedLimit250" checked />
-              <span class="checkbox-slider"></span>
-            </label>
-          </div>
-
-          <!-- Flap Schedule Editor -->
-          <div style="margin-top: 14px;">
-            <div class="field-label-row">
-              <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary);">Flap Schedule (Editable)</label>
-              <button type="button" class="btn btn-sm" id="btnAddFlap">+ Add Flap</button>
-            </div>
-            <table class="flap-table" aria-label="Flap Schedule">
-              <thead>
-                <tr>
-                  <th style="width: 38%;">Flap Setting</th>
-                  <th style="width: 26%;">Speed (kt)</th>
-                  <th style="width: 24%;">Gate (NM)</th>
-                  <th style="width: 12%;"></th>
-                </tr>
-              </thead>
-              <tbody id="flapTableBody"></tbody>
-            </table>
           </div>
         </div>
       </div>
 
     </section>
 
-    <!-- RIGHT COLUMN: WARNINGS, HERO METRICS, SVG PROFILE, SEGMENT TABLE -->
-    <section class="outputs-column" aria-label="Calculated Descent Profile">
+    <!-- RIGHT COLUMN: WARNINGS, HERO CARDS, VSD SVG -->
+    <section class="outputs-column" aria-label="Calculated Outputs">
 
-      <!-- Threat Traps / Inline Warnings -->
+      <!-- Inline Warnings -->
       <div class="warnings-stack" id="warningsContainer" role="alert" aria-live="polite"></div>
 
-      <!-- Hero Metrics -->
+      <!-- 3 Hero Output Cards -->
       <div class="hero-grid">
-        <!-- Card 1: TOD Distance -->
+        <!-- Card 1: Target at [Waypoint] -->
         <div class="hero-card">
           <div class="hero-label">
-            <span>Top of Descent (TOD)</span>
-            <span class="mono" style="color: var(--efis-cyan);" id="heroTargetTag">TO FAF</span>
+            <span id="heroTargetTitle">TARGET AT ADMUS</span>
+            <span style="font-family: var(--font-mono); color: var(--efis-green-bright);">3° ILS</span>
           </div>
           <div>
-            <div class="hero-main cyan" id="heroTodIntercept">--.-<span class="hero-unit">NM</span></div>
-            <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">from ILS Intercept Point</div>
+            <div class="hero-main" id="heroTargetAlt">4,776<span class="hero-unit">FT</span></div>
+            <div class="hero-caption" id="heroTargetSub">Required crossing altitude at 15.0 NM</div>
           </div>
           <div class="hero-sub-list">
             <div class="hero-sub-row">
-              <span class="k">From Threshold</span>
-              <span class="v green" id="heroTodThreshold">--.- NM</span>
+              <span class="k">Formula</span>
+              <span class="v green" id="heroTargetFormula">15.0 × 318.4 + 0</span>
             </div>
             <div class="hero-sub-row">
               <span class="k">True ΔH to Lose</span>
-              <span class="v" id="heroTrueHeight">--,--- ft</span>
+              <span class="v" id="heroTrueDeltaH">30,224 ft</span>
             </div>
           </div>
         </div>
 
-        <!-- Card 2: Required Vertical Speed -->
+        <!-- Card 2: TOD Distance -->
         <div class="hero-card">
           <div class="hero-label">
-            <span>Required Vertical Speed</span>
-            <span class="mono" style="color: var(--efis-green-bright);">GS CORR</span>
+            <span>TOD DISTANCE</span>
+            <span style="font-family: var(--font-mono); color: var(--efis-cyan);" id="heroTodBadge">BEFORE ADMUS</span>
           </div>
           <div>
-            <div class="hero-main" id="heroVsFinal">-750<span class="hero-unit">FPM</span></div>
-            <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">Final 3° ILS Path (GS <span id="heroGsFinal">--</span> kt)</div>
+            <div class="hero-main cyan" id="heroTodBeforeFix">--.-<span class="hero-unit">NM</span></div>
+            <div class="hero-caption" id="heroTodCaption">Start descent before ADMUS</div>
           </div>
           <div class="hero-sub-list">
             <div class="hero-sub-row">
-              <span class="k">Initial Descent</span>
-              <span class="v cyan" id="heroVsInit">---- fpm</span>
+              <span class="k">Total Dist from THR</span>
+              <span class="v green" id="heroTodFromThr">--.- NM</span>
             </div>
             <div class="hero-sub-row">
-              <span class="k">Decel Segment</span>
-              <span class="v amber" id="heroVsDecel">---- fpm</span>
+              <span class="k">Effective FPA</span>
+              <span class="v cyan" id="heroFpa">2.75°</span>
             </div>
           </div>
         </div>
 
-        <!-- Card 3: Flight Path Angle -->
+        <!-- Card 3: 3:1 Rule Quick Check -->
         <div class="hero-card">
           <div class="hero-label">
-            <span>Flight Path Angle (FPA)</span>
-            <span class="mono" style="color: var(--text-muted);">GEO</span>
+            <span>3:1 RULE QUICK CHECK</span>
+            <span style="font-family: var(--font-mono); color: var(--efis-amber-bright);">DELTA</span>
           </div>
           <div>
-            <div class="hero-main" id="heroFpa">2.85<span class="hero-unit">°</span></div>
-            <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">Effective Descent FPA (TOD → FAF)</div>
+            <div class="hero-main amber" id="heroDeltaNm">+0.0<span class="hero-unit">NM</span></div>
+            <div class="hero-caption">Compensated TOD vs Raw 3:1</div>
           </div>
           <div class="hero-sub-list">
             <div class="hero-sub-row">
-              <span class="k">Final ILS Path</span>
-              <span class="v green" id="heroFpaIls">3.00°</span>
-            </div>
-            <div class="hero-sub-row">
-              <span class="k">Total Descent Time</span>
-              <span class="v" id="heroTotalTime">--:--</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 4: 3:1 Rule Cross-Check -->
-        <div class="hero-card">
-          <div class="hero-label">
-            <span>3:1 Rule Cross-Check</span>
-            <span class="mono" style="color: var(--efis-amber-bright);">SANITY</span>
-          </div>
-          <div>
-            <div class="hero-main amber" id="heroThreeToOneDelta">+0.0<span class="hero-unit">NM</span></div>
-            <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">Compensated TOD vs Raw 3:1</div>
-          </div>
-          <div class="hero-sub-list">
-            <div class="hero-sub-row">
-              <span class="k">Raw 3:1 (kft × 3)</span>
-              <span class="v" id="heroRawThreeToOne">--.- NM</span>
+              <span class="k">Raw 3:1 (ΔAlt/1000 × 3)</span>
+              <span class="v" id="heroRaw3to1">--.- NM</span>
             </div>
             <div class="delta-note" id="heroDeltaBreakdown">Computing variance...</div>
           </div>
         </div>
       </div>
 
-      <!-- Visual Vertical Profile Diagram (Inline SVG) -->
+      <!-- Vertical Situation Display (Side-View Profile — Inline SVG) -->
       <div class="panel">
         <div class="panel-header">
-          <h2 class="panel-title"><span class="dot" style="background: var(--efis-green-bright);"></span>Vertical Situation Display (Side-View Profile)</h2>
-          <span class="field-hint" id="vsdScaleHint">NM FROM THR vs ALT (FT)</span>
+          <h2 class="panel-title"><span class="dot green"></span>VERTICAL SITUATION DISPLAY (SIDE-VIEW PROFILE)</h2>
+          <span class="field-hint">NM FROM THR vs ALT (FT)</span>
         </div>
         <div class="vsd-wrap">
           <div class="vsd-legend">
@@ -1309,34 +913,7 @@
             <span class="legend-item"><span class="legend-swatch dashed"></span>Uncompensated 3° Ref</span>
             <span class="legend-item"><span class="legend-swatch" style="background:#fbbf24;"></span>Decel / Flap Gate</span>
           </div>
-          <svg id="vsdSvg" viewBox="0 0 960 350" role="img" aria-label="Aircraft vertical descent profile diagram"></svg>
-        </div>
-      </div>
-
-      <!-- Segment-by-Segment Breakdown Table -->
-      <div class="panel">
-        <div class="panel-header">
-          <h2 class="panel-title"><span class="dot" style="background: var(--efis-amber-bright);"></span>Segment-by-Segment Breakdown (Error-Trapping)</h2>
-          <span class="field-hint" id="segCountHint">0 LEGS</span>
-        </div>
-        <div class="table-scroll">
-          <table class="efis-table" aria-label="Descent Segments Breakdown">
-            <thead>
-              <tr>
-                <th>Segment</th>
-                <th>Altitude</th>
-                <th>IAS / M</th>
-                <th class="num">TAS / GS</th>
-                <th class="num">Dist</th>
-                <th class="num">To THR</th>
-                <th class="num">Time</th>
-                <th class="num">Req VS</th>
-                <th>Config</th>
-              </tr>
-            </thead>
-            <tbody id="segmentsTableBody"></tbody>
-            <tfoot id="segmentsTableFoot"></tfoot>
-          </table>
+          <svg id="vsdSvg" viewBox="0 0 960 390" role="img" aria-label="Vertical Situation Display side-view descent profile"></svg>
         </div>
       </div>
 
@@ -1344,61 +921,36 @@
   </main>
 
   <footer class="footer-note">
-    <span>HtCalc • Exact ISA / Compressible TAS / Trigonometric 3° Energy Engine • 100% Offline Single-File</span>
-    <span>Advisory &amp; training tool — always cross-check with certified AFM / FMS / published approach charts.</span>
+    <span>HtCalc • Fix-Anchored Backward TOD &amp; 3° ILS Calculator • 100% Offline Single-File</span>
+    <span>Advisory planning tool — verify all altitudes against published approach charts &amp; FMS.</span>
   </footer>
 
   <script>
     (function () {
       'use strict';
 
-      // =========================================================================
-      // CONSTANTS & DEFAULTS
-      // =========================================================================
-      const STORAGE_KEY = 'htcalc_state_v1';
+      const STORAGE_KEY = 'htcalc_fix_tod_v1';
       const FT_PER_NM = 6076.11548556;
       const STD_QNH_HPA = 1013.25;
-      const HPA_PER_INHG = 33.8638866667;
-      const A0_KT = 661.4786; // Speed of sound at ISA sea level (kt)
-      const TAN_3_DEG = Math.tan(3 * Math.PI / 180); // 0.052407779...
-      const VS_FACTOR = FT_PER_NM / 60; // 101.2685914...
+      const A0_KT = 661.4786;
+      const TAN_3_DEG = Math.tan(3 * Math.PI / 180);
+      const VS_FACTOR = FT_PER_NM / 60; // 101.2686
+      const DECEL_10K_NM = 3.0; // Standard 280->250 kt decel prior to 10,000 ft
 
       const DEFAULT_STATE = {
-        refPoint: 'intercept',     // 'intercept' | 'threshold'
+        wptName: 'ADMUS',
+        fixDist: 15.0,
+        thrElev: 0,
+        anchorMode: 'exact', // 'exact' (318.4) | '3to1' (300)
         cruiseAlt: 35000,
-        initSpeedMode: 'mach',     // 'mach' | 'kias'
-        initSpeed: 0.78,
-        interceptAlt: 3000,
-        interceptDist: 9.4,
-        interceptSpeed: 160,
-        fieldElev: 0,
-        qnhUnit: 'hpa',            // 'hpa' | 'inhg'
-        qnhVal: 1013,
+        windComp: 0,         // + Headwind, - Tailwind
+        qnhHpa: 1013,
         surfTemp: 15,
-        transAlt: 10000,
-        windMode: 'direct',        // 'direct' | 'vector'
-        windComponent: 0,          // + Headwind, - Tailwind
-        windDir: 270,
-        windSpd: 20,
-        rwyHdg: 270,
-        cleanDescentSpd: 280,
-        decelMode: 'level',        // 'level' | 'cda'
-        cleanDecelRate: 1.0,       // NM per 10 kt
-        dirtyDecelRate: 0.5,       // NM per 10 kt
-        speedLimit250: true,
-        flaps: [
-          { name: 'Flaps 1', speed: 210, gateNm: 12.0 },
-          { name: 'Flaps 5', speed: 185, gateNm: 10.0 },
-          { name: 'Flaps 15', speed: 165, gateNm: 8.0 },
-          { name: 'Flaps 30 / Full', speed: 140, gateNm: 5.0 }
-        ]
+        decelBuffer: 5.0
       };
 
       let state = loadState();
 
-      // =========================================================================
-      // PERSISTENCE (localStorage)
-      // =========================================================================
       function cloneDefaults() {
         return JSON.parse(JSON.stringify(DEFAULT_STATE));
       }
@@ -1407,12 +959,7 @@
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return cloneDefaults();
-          const parsed = JSON.parse(raw);
-          const merged = Object.assign(cloneDefaults(), parsed);
-          if (!Array.isArray(merged.flaps) || merged.flaps.length === 0) {
-            merged.flaps = cloneDefaults().flaps;
-          }
-          return merged;
+          return Object.assign(cloneDefaults(), JSON.parse(raw));
         } catch (e) {
           return cloneDefaults();
         }
@@ -1421,20 +968,15 @@
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) {
-          // Ignore storage quota / private mode errors
-        }
+        } catch (e) {}
       }
 
       // =========================================================================
-      // ATMOSPHERE & AERODYNAMIC PHYSICS ENGINE
+      // ISA & AERODYNAMIC PHYSICS
       // =========================================================================
       function isaTempK(altFt) {
         const h = Math.max(-2000, altFt);
-        if (h <= 36089.24) {
-          return 288.15 - 0.0019812 * h;
-        }
-        return 216.65;
+        return h <= 36089.24 ? (288.15 - 0.0019812 * h) : 216.65;
       }
 
       function pressureRatioDelta(altFt) {
@@ -1445,1009 +987,485 @@
         return 0.2233609 * Math.exp(-4.806346e-5 * (h - 36089.24));
       }
 
-      function speedOfSoundKt(altFt, isaDevC) {
-        const tK = Math.max(180, isaTempK(altFt) + isaDevC);
-        return 38.967854 * Math.sqrt(tK);
-      }
-
-      function kiasToMach(kias, altFt) {
-        const cas = Math.max(1, kias);
+      function kiasToTas(kias, altFt, isaDevC) {
+        const cas = Math.max(40, kias);
         const delta = pressureRatioDelta(altFt);
         const qcOverP0 = Math.pow(1 + 0.2 * Math.pow(cas / A0_KT, 2), 3.5) - 1;
-        const qcOverP = qcOverP0 / delta;
-        return Math.sqrt(5 * (Math.pow(qcOverP + 1, 2 / 7) - 1));
+        const mach = Math.sqrt(5 * (Math.pow(qcOverP0 / delta + 1, 2 / 7) - 1));
+        const tK = Math.max(180, isaTempK(altFt) + isaDevC);
+        return mach * 38.967854 * Math.sqrt(tK);
       }
 
-      function machToKias(mach, altFt) {
-        const m = Math.max(0.01, mach);
-        const delta = pressureRatioDelta(altFt);
-        const qcOverP = Math.pow(1 + 0.2 * m * m, 3.5) - 1;
-        const qcOverP0 = qcOverP * delta;
-        return A0_KT * Math.sqrt(5 * (Math.pow(qcOverP0 + 1, 2 / 7) - 1));
-      }
-
-      function kiasToTas(kias, altFt, isaDevC) {
-        const m = kiasToMach(kias, altFt);
-        return m * speedOfSoundKt(altFt, isaDevC);
-      }
-
-      function machToTas(mach, altFt, isaDevC) {
-        return mach * speedOfSoundKt(altFt, isaDevC);
-      }
-
-      // Exact Mach / KIAS crossover altitude via binary search
-      function findCrossoverAlt(mach, kias) {
-        let lo = 0;
-        let hi = 55000;
-        for (let i = 0; i < 24; i++) {
-          const mid = (lo + hi) * 0.5;
-          const mAtMid = kiasToMach(kias, mid);
-          if (mAtMid < mach) {
-            lo = mid;
-          } else {
-            hi = mid;
-          }
-        }
-        return (lo + hi) * 0.5;
-      }
-
-      // Pressure Altitude offset in feet from QNH (hPa)
-      // Positive offset when QNH < 1013.25 (low pressure => FL is physically lower than QNH alt)
       function qnhToPaOffsetFt(qnhHpa) {
         const clamped = Math.max(700, Math.min(1200, qnhHpa));
         return 145442.16 * (1 - Math.pow(clamped / STD_QNH_HPA, 0.190263));
       }
 
       // =========================================================================
-      // CORE DESCENT & DECELERATION SOLVER
+      // FIX-ANCHORED BACKWARD TOD ENGINE
       // =========================================================================
-      function computeProfile(s) {
+      function compute(s) {
         const warnings = [];
-
-        // 1. Environment & Units
-        const qnhHpa = s.qnhUnit === 'inhg' ? s.qnhVal * HPA_PER_INHG : s.qnhVal;
-        const paOffsetFt = qnhToPaOffsetFt(qnhHpa); // ~27.3–30 ft per hPa deviation
-
-        const fieldElev = Number(s.fieldElev) || 0;
-        const isaSurfC = 15.0 - 0.0019812 * fieldElev;
-        const isaDevC = s.surfTemp - isaSurfC;
-
-        // Cold-temperature geometric error: ~4% true altitude loss per 10°C below ISA
-        const tempFactor = Math.max(0.70, Math.min(1.30, 1 + 0.004 * isaDevC));
-
-        // Wind calculation (+ = Headwind, - = Tailwind)
-        let headwindKt = 0;
-        let crosswindKt = 0;
-        if (s.windMode === 'vector') {
-          const diffRad = ((s.windDir - s.rwyHdg) * Math.PI) / 180;
-          headwindKt = s.windSpd * Math.cos(diffRad);
-          crosswindKt = s.windSpd * Math.sin(diffRad);
-        } else {
-          headwindKt = s.windComponent;
-          crosswindKt = 0;
-        }
-
-        // Altitudes
+        const wpt = (s.wptName || '').trim().toUpperCase() || 'FIX';
+        const fixDist = Math.max(0.5, Number(s.fixDist) || 0.5);
+        const thrElev = Number(s.thrElev) || 0;
         const cruiseAlt = Number(s.cruiseAlt) || 0;
-        const interceptAlt = Number(s.interceptAlt) || 0;
-        const interceptDist = Math.max(0.5, Number(s.interceptDist) || 0.5);
-        const transAlt = Number(s.transAlt) || 10000;
+        const windComp = Number(s.windComp) || 0; // + HW, - TW
+        const qnhHpa = Number(s.qnhHpa) || 1013;
+        const surfTemp = Number(s.surfTemp);
+        const decelBuffer = Math.max(0, Number(s.decelBuffer) || 0);
 
-        // Apply QNH correction when cruise is at or above Transition Altitude (flown on STD 1013.25)
-        // High-to-low: QNH < 1013.25 => paOffsetFt > 0 => FL is lower on local QNH => less height to lose
-        const qnhApplied = cruiseAlt >= transAlt;
+        // 1. Anchor Crossing Altitude at Waypoint
+        const ftPerNm = s.anchorMode === 'exact' ? 318.4 : 300;
+        const targetAlt = Math.round(fixDist * ftPerNm + thrElev);
+
+        // 2. Environment Corrections
+        const paOffsetFt = qnhToPaOffsetFt(qnhHpa);
+        const qnhApplied = cruiseAlt >= 10000;
         const qnhHeightAdjFt = qnhApplied ? -paOffsetFt : 0;
 
-        // Target altitude & height to lose (barometric & true geometric)
-        const thresholdAlt = fieldElev + 50; // 50 ft TCH
-        const rawBaroDeltaH = cruiseAlt - interceptAlt;
-        const qnhCorrectedDeltaH = rawBaroDeltaH + qnhHeightAdjFt;
-        const trueDeltaHToIntercept = Math.max(0, qnhCorrectedDeltaH * tempFactor);
+        const isaSurfC = 15.0 - 0.0019812 * thrElev;
+        const isaDevC = surfTemp - isaSurfC;
+        const tempFactor = Math.max(0.70, Math.min(1.30, 1 + 0.004 * isaDevC));
 
-        const ilsBaroHeight = Math.max(0, interceptAlt - thresholdAlt);
-        const ilsTrueHeight = ilsBaroHeight * tempFactor;
-
-        // Input Threat Traps & Validation
-        if (qnhHpa < 940 || qnhHpa > 1060) {
+        // 3. Warnings / Threat Traps
+        if (qnhHpa < 950 || qnhHpa > 1050) {
           warnings.push({
             level: 'red',
-            title: 'QNH OUT OF RANGE',
-            msg: `Entered QNH (${qnhHpa.toFixed(1)} hPa) is outside normal atmospheric bounds (940–1060 hPa). Verify hPa vs inHg.`
+            title: 'EXTREME QNH',
+            msg: `Entered QNH (${qnhHpa} hPa) is outside normal range (950–1050 hPa). Verify altimeter setting.`
           });
         }
 
-        if (cruiseAlt <= interceptAlt) {
+        if (cruiseAlt <= targetAlt) {
           warnings.push({
             level: 'red',
-            title: 'INVERTED VERTICAL PROFILE',
-            msg: `Descent Start (${cruiseAlt.toLocaleString()} ft) is at or below ILS Intercept (${interceptAlt.toLocaleString()} ft).`
+            title: 'CRUISE BELOW TARGET FIX',
+            msg: `Current Altitude (${cruiseAlt.toLocaleString()} ft) is at or below ${wpt} crossing altitude (${targetAlt.toLocaleString()} ft).`
           });
         }
 
-        if (headwindKt < -100) {
+        if (windComp < -100) {
           warnings.push({
             level: 'amber',
-            title: 'EXTREME TAILWIND',
-            msg: `Tailwind component is ${Math.abs(headwindKt).toFixed(0)} kt (> 100 kt). Verify wind sign convention (+ HW / − TW).`
-          });
-        } else if (headwindKt > 150) {
-          warnings.push({
-            level: 'amber',
-            title: 'EXTREME HEADWIND',
-            msg: `Headwind component is ${headwindKt.toFixed(0)} kt (> 150 kt). Verify wind entry.`
+            title: 'STRONG TAILWIND',
+            msg: `Tailwind component is ${Math.abs(windComp)} kt (> 100 kt). Verify sign convention (+ HW / − TW).`
           });
         }
 
         if (isaDevC <= -15) {
-          const pctLoss = Math.abs((1 - tempFactor) * 100).toFixed(1);
+          const pct = Math.abs((1 - tempFactor) * 100).toFixed(1);
           warnings.push({
             level: 'amber',
             title: 'COLD TEMPERATURE OPS',
-            msg: `ISA deviation is ${isaDevC.toFixed(0)}°C. True geometric altitude is ~${pctLoss}% lower than indicated—verify cold-temp altitude corrections.`
+            msg: `ISA deviation is ${isaDevC.toFixed(0)}°C (~${pct}% true altitude loss). Verify cold-temp altitude corrections.`
           });
         }
 
-        if (s.interceptSpeed > s.cleanDescentSpd) {
-          warnings.push({
-            level: 'amber',
-            title: 'SPEED INVERSION',
-            msg: `Target Intercept Speed (${s.interceptSpeed} kt) exceeds Clean Descent Speed (${s.cleanDescentSpd} kt).`
-          });
-        }
+        // 4. Backward Descent Calculation from Target Fix
+        const rawBaroDeltaH = cruiseAlt - targetAlt;
+        const qnhCorrectedDeltaH = rawBaroDeltaH + qnhHeightAdjFt;
+        const trueDeltaH = Math.max(0, qnhCorrectedDeltaH * tempFactor);
 
-        // Check flap schedule monotonicity
-        const sortedFlaps = s.flaps.map(f => ({
-          name: (f.name || 'Flap').trim(),
-          speed: Number(f.speed) || 0,
-          gateNm: Number(f.gateNm) || 0
-        }));
-        for (let i = 1; i < sortedFlaps.length; i++) {
-          if (sortedFlaps[i].speed > sortedFlaps[i - 1].speed) {
-            warnings.push({
-              level: 'amber',
-              title: 'FLAP SCHEDULE ORDER',
-              msg: `"${sortedFlaps[i].name}" (${sortedFlaps[i].speed} kt) is faster than "${sortedFlaps[i - 1].name}" (${sortedFlaps[i - 1].speed} kt).`
-            });
-            break;
-          }
-        }
+        const valid = cruiseAlt > targetAlt;
+        const has10kGate = valid && cruiseAlt > 10000 && targetAlt < 10000;
 
-        // Determine Final 3° ILS Geometry
-        const fafImpliedAngleDeg = Math.atan(ilsTrueHeight / (interceptDist * FT_PER_NM)) * (180 / Math.PI);
-        if (cruiseAlt > interceptAlt && (fafImpliedAngleDeg < 2.5 || fafImpliedAngleDeg > 3.5)) {
-          warnings.push({
-            level: 'amber',
-            title: 'FAF GEOMETRY MISMATCH',
-            msg: `Intercept Alt (${interceptAlt} ft) at ${interceptDist.toFixed(1)} NM implies a ${fafImpliedAngleDeg.toFixed(2)}° final path (standard ILS is 3.00°).`
-          });
-        }
-
-        // Helper: GS at altitude & KIAS
-        function gsFromKias(kias, altFt) {
-          const tas = kiasToTas(kias, altFt, isaDevC);
-          const gs = Math.max(40, tas - headwindKt);
-          return { tas, gs };
-        }
-        function gsFromMach(mach, altFt) {
-          const tas = machToTas(mach, altFt, isaDevC);
-          const gs = Math.max(40, tas - headwindKt);
-          return { tas, gs };
-        }
-
-        // Determine initial IAS at cruise
-        const initIasAtCruise = s.initSpeedMode === 'mach'
-          ? machToKias(s.initSpeed, cruiseAlt)
-          : s.initSpeed;
-
-        const firstFlapSpeed = sortedFlaps.length > 0 ? sortedFlaps[0].speed : 210;
-        const finalFlapSpeed = sortedFlaps.length > 0 ? sortedFlaps[sortedFlaps.length - 1].speed : s.interceptSpeed;
-
-        // =====================================================================
-        // BUILD SEGMENTS (Only if valid descent)
-        // =====================================================================
-        const segments = [];
-        const markers = []; // For SVG annotations (flaps, 10k, crossover, decel)
-
-        let totalDescentDistNm = 0;
-        let totalDescentTimeMin = 0;
+        let todBeforeFixNm = 0;
         let pureWindDeltaNm = 0;
         let pureDecelDeltaNm = 0;
 
-        // Final 3° ILS Path leg (Intercept -> Threshold)
-        const ilsMidAlt = (interceptAlt + thresholdAlt) * 0.5;
-        const ilsStartSpd = s.interceptSpeed;
-        const ilsEndSpd = Math.min(ilsStartSpd, finalFlapSpeed);
-        const ilsAvgIas = (ilsStartSpd + ilsEndSpd) * 0.5;
-        const ilsVel = gsFromKias(ilsAvgIas, ilsMidAlt);
-        const ilsAngleRad = s.refPoint === 'threshold' ? (3 * Math.PI / 180) : Math.atan(ilsTrueHeight / (interceptDist * FT_PER_NM));
-        const ilsDistNm = s.refPoint === 'threshold'
-          ? (ilsTrueHeight / (FT_PER_NM * TAN_3_DEG))
-          : interceptDist;
-        const ilsVsFpm = ilsVel.gs * Math.tan(ilsAngleRad) * VS_FACTOR;
-        const ilsTimeMin = ilsDistNm > 0 ? (ilsDistNm / ilsVel.gs) * 60 : 0;
+        // Profile segments for VSD plotting (stored in chronological TOD -> Fix order)
+        const segments = [];
 
-        if (ilsVsFpm > 1000 && cruiseAlt > interceptAlt) {
-          warnings.push({
-            level: 'amber',
-            title: 'HIGH FINAL SINK RATE',
-            msg: `Required Final 3° ILS Vertical Speed is -${Math.round(ilsVsFpm)} fpm (> 1,000 fpm) due to GS ${Math.round(ilsVel.gs)} kt.`
-          });
-        }
-
-        if (cruiseAlt > interceptAlt) {
-          const cleanRate = Math.max(0.1, Number(s.cleanDecelRate) || 1.0);
-          const dirtyRate = Math.max(0.1, Number(s.dirtyDecelRate) || 0.5);
-          const cleanSpd = Math.max(s.interceptSpeed, Number(s.cleanDescentSpd) || 280);
-          const limitAlt = 10000;
-          const useLimit250 = Boolean(s.speedLimit250) && cruiseAlt > limitAlt && interceptAlt < limitAlt && cleanSpd > 250;
-
-          // Helper: Add a 3° air-mass descent leg (wind scales ground distance by GS/TAS)
-          function makeDescentLeg(name, altStart, altEnd, spdStartLabel, spdEndLabel, velStart, velEnd, configLabel) {
-            const dH_baro = altStart - altEnd;
-            if (dH_baro <= 0.5) return null;
-            // Apply proportional QNH adjustment across descent altitude band
-            const frac = rawBaroDeltaH > 0 ? dH_baro / rawBaroDeltaH : 0;
-            const dH_qnh = dH_baro + qnhHeightAdjFt * frac;
-            const dH_true = Math.max(0, dH_qnh * tempFactor);
-
-            const avgTas = (velStart.tas + velEnd.tas) * 0.5;
-            const avgGs = (velStart.gs + velEnd.gs) * 0.5;
-
-            // Still-air 3° geometric distance
-            const stillAirDist = dH_true / (FT_PER_NM * TAN_3_DEG);
-            // Wind-adjusted ground distance on 3° air-mass descent
-            const distNm = stillAirDist * (avgGs / Math.max(40, avgTas));
-            const windDelta = distNm - stillAirDist;
-            pureWindDeltaNm += windDelta;
-
-            const timeMin = (distNm / avgGs) * 60;
-            const vsFpm = timeMin > 0 ? (dH_true / timeMin) : 0;
-
-            return {
-              type: 'descent',
-              name,
-              altStart,
-              altEnd,
-              spdStartLabel,
-              spdEndLabel,
-              avgTas,
-              avgGs,
-              distNm,
-              timeMin,
-              vsFpm,
-              config: configLabel
-            };
-          }
-
-          // Helper: Add a deceleration leg (level-off or continuous descent)
-          function makeDecelLeg(name, altStart, altEnd, iasStart, iasEnd, isDirty, configLabel) {
-            const deltaIas = Math.max(0, iasStart - iasEnd);
-            if (deltaIas < 0.5) return null;
-            const midAlt = (altStart + altEnd) * 0.5;
-            const avgIas = (iasStart + iasEnd) * 0.5;
-            const vel = gsFromKias(avgIas, midAlt);
-            const rate = isDirty ? dirtyRate : cleanRate;
-
-            const stillAirDecelNm = (deltaIas / 10) * rate;
-            const distNm = stillAirDecelNm * (vel.gs / Math.max(40, vel.tas));
-            const timeMin = (distNm / vel.gs) * 60;
-            const dH_baro = Math.max(0, altStart - altEnd);
+        if (valid) {
+          // Helper to build a 3° air-mass descent leg
+          function calcDescentLeg(altTop, altBot, iasKt) {
+            const dH_baro = altTop - altBot;
             const frac = rawBaroDeltaH > 0 ? dH_baro / rawBaroDeltaH : 0;
             const dH_true = Math.max(0, (dH_baro + qnhHeightAdjFt * frac) * tempFactor);
-            const equiv3DegNm = dH_true / (FT_PER_NM * TAN_3_DEG);
-            pureDecelDeltaNm += (stillAirDecelNm - equiv3DegNm);
-            pureWindDeltaNm += (distNm - stillAirDecelNm);
-            const vsFpm = timeMin > 0 ? (dH_true / timeMin) : 0;
-
-            return {
-              type: 'decel',
-              name,
-              altStart,
-              altEnd,
-              spdStartLabel: `${Math.round(iasStart)} kt`,
-              spdEndLabel: `${Math.round(iasEnd)} kt`,
-              avgTas: vel.tas,
-              avgGs: vel.gs,
-              distNm,
-              timeMin,
-              vsFpm,
-              config: configLabel
-            };
+            const midAlt = (altTop + altBot) * 0.5;
+            const tas = kiasToTas(iasKt, midAlt, isaDevC);
+            const gs = Math.max(40, tas - windComp);
+            const stillAirNm = dH_true / (FT_PER_NM * TAN_3_DEG);
+            const distNm = stillAirNm * (gs / tas);
+            pureWindDeltaNm += (distNm - stillAirNm);
+            return { type: 'descent', altStart: altTop, altEnd: altBot, distNm, tas, gs };
           }
 
-          // Determine Mach -> IAS crossover altitude if cruise is Mach
-          let crossoverAlt = null;
-          if (s.initSpeedMode === 'mach') {
-            const xo = findCrossoverAlt(s.initSpeed, cleanSpd);
-            if (xo < cruiseAlt - 300 && xo > Math.max(interceptAlt + 500, useLimit250 ? limitAlt + 500 : interceptAlt + 500)) {
-              crossoverAlt = Math.round(xo / 100) * 100;
-            }
-          }
+          if (has10kGate) {
+            // High descent: Cruise -> 10,000 ft at 280 KIAS
+            segments.push(calcDescentLeg(cruiseAlt, 10000, 280));
 
-          // Compute how much altitude is consumed during CDA decels (if CDA mode)
-          // In Level-Off mode, decels consume 0 ft.
-          // In CDA mode, aircraft descends at ~1.5° during clean decel and ~2.5° during dirty decel
-          let decel250AltDrop = 0;
-          let appDecelAltDrop = 0;
-          const speedEnteringApp = useLimit250 ? 250 : Math.min(cleanSpd, Math.max(s.interceptSpeed, initIasAtCruise));
+            // 10,000 ft speed limit decel (280 -> 250 kt)
+            const tas10k = kiasToTas(265, 10000, isaDevC);
+            const gs10k = Math.max(40, tas10k - windComp);
+            const decel10kDist = DECEL_10K_NM * (gs10k / tas10k);
+            pureDecelDeltaNm += DECEL_10K_NM;
+            pureWindDeltaNm += (decel10kDist - DECEL_10K_NM);
+            segments.push({ type: 'decel10k', altStart: 10000, altEnd: 10000, distNm: decel10kDist, tas: tas10k, gs: gs10k });
 
-          if (s.decelMode === 'cda') {
-            if (useLimit250) {
-              const dSpd = Math.max(0, cleanSpd - 250);
-              const approxNm = (dSpd / 10) * cleanRate;
-              decel250AltDrop = Math.min(Math.max(0, cruiseAlt - limitAlt) * 0.4, Math.round(approxNm * FT_PER_NM * Math.tan(1.5 * Math.PI / 180) / 100) * 100);
-            }
-            const cleanAppDropSpd = Math.max(0, speedEnteringApp - Math.max(firstFlapSpeed, s.interceptSpeed));
-            const dirtyAppDropSpd = Math.max(0, Math.min(speedEnteringApp, firstFlapSpeed) - s.interceptSpeed);
-            const approxCleanNm = (cleanAppDropSpd / 10) * cleanRate;
-            const approxDirtyNm = (dirtyAppDropSpd / 10) * dirtyRate;
-            const rawDrop = (approxCleanNm * Math.tan(1.5 * Math.PI / 180) + approxDirtyNm * Math.tan(2.5 * Math.PI / 180)) * FT_PER_NM;
-            const maxAvailable = Math.max(0, (useLimit250 ? limitAlt : cruiseAlt) - interceptAlt) * 0.55;
-            appDecelAltDrop = Math.min(maxAvailable, Math.round(rawDrop / 100) * 100);
-          }
-
-          let curAlt = cruiseAlt;
-
-          // LEG A: High-altitude Mach descent (if applicable)
-          if (crossoverAlt !== null && curAlt > crossoverAlt) {
-            const leg = makeDescentLeg(
-              'Initial Mach Descent',
-              curAlt,
-              crossoverAlt,
-              `M${s.initSpeed.toFixed(2)}`,
-              `M${s.initSpeed.toFixed(2)} / ${Math.round(cleanSpd)} kt`,
-              gsFromMach(s.initSpeed, curAlt),
-              gsFromMach(s.initSpeed, crossoverAlt),
-              'Clean'
-            );
-            if (leg) {
-              segments.push(leg);
-              markers.push({ kind: 'crossover', alt: crossoverAlt, label: `M${s.initSpeed.toFixed(2)}/${Math.round(cleanSpd)}kt`, segIndex: segments.length - 1 });
-            }
-            curAlt = crossoverAlt;
-          }
-
-          // LEG B: Clean IAS descent down to 10,000 ft (or app decel start)
-          const topOf10kDecelAlt = limitAlt + decel250AltDrop;
-          const topOfAppDecelAlt = interceptAlt + appDecelAltDrop;
-
-          if (useLimit250) {
-            if (curAlt > topOf10kDecelAlt) {
-              const startIas = (crossoverAlt === null && s.initSpeedMode === 'kias') ? s.initSpeed : cleanSpd;
-              const leg = makeDescentLeg(
-                'Clean IAS Descent',
-                curAlt,
-                topOf10kDecelAlt,
-                `${Math.round(startIas)} kt`,
-                `${Math.round(cleanSpd)} kt`,
-                gsFromKias(startIas, curAlt),
-                gsFromKias(cleanSpd, topOf10kDecelAlt),
-                'Clean'
-              );
-              if (leg) segments.push(leg);
-              curAlt = topOf10kDecelAlt;
-            }
-
-            // LEG C: 10,000 ft Decel to 250 kt
-            const decel10k = makeDecelLeg(
-              s.decelMode === 'level' ? '10,000 ft Level Decel' : '10,000 ft CDA Decel',
-              curAlt,
-              limitAlt,
-              cleanSpd,
-              250,
-              false,
-              'Clean'
-            );
-            if (decel10k) {
-              segments.push(decel10k);
-              markers.push({ kind: 'limit250', alt: limitAlt, label: '10,000ft / 250kt', segIndex: segments.length - 1 });
-            }
-            curAlt = limitAlt;
-
-            // LEG D: Sub-10,000 ft descent at 250 kt
-            if (curAlt > topOfAppDecelAlt) {
-              const leg = makeDescentLeg(
-                'Low-Alt Descent (250 kt)',
-                curAlt,
-                topOfAppDecelAlt,
-                '250 kt',
-                '250 kt',
-                gsFromKias(250, curAlt),
-                gsFromKias(250, topOfAppDecelAlt),
-                'Clean'
-              );
-              if (leg) segments.push(leg);
-              curAlt = topOfAppDecelAlt;
-            }
+            // Low descent: 10,000 ft -> Target Fix Alt at 250 KIAS
+            segments.push(calcDescentLeg(10000, targetAlt, 250));
           } else {
-            // No 10,000 ft stop: single clean descent down to app decel start
-            if (curAlt > topOfAppDecelAlt) {
-              const startIas = (crossoverAlt === null && s.initSpeedMode === 'kias') ? s.initSpeed : cleanSpd;
-              const leg = makeDescentLeg(
-                'Clean Descent',
-                curAlt,
-                topOfAppDecelAlt,
-                `${Math.round(startIas)} kt`,
-                `${Math.round(speedEnteringApp)} kt`,
-                gsFromKias(startIas, curAlt),
-                gsFromKias(speedEnteringApp, topOfAppDecelAlt),
-                'Clean'
-              );
-              if (leg) segments.push(leg);
-              curAlt = topOfAppDecelAlt;
-            }
+            const ias = cruiseAlt > 10000 ? 280 : 250;
+            segments.push(calcDescentLeg(cruiseAlt, targetAlt, ias));
           }
 
-          // LEG E: Approach Deceleration & Flap Configuration (split into Clean Decel -> Dirty/Flap Decel)
-          if (speedEnteringApp > s.interceptSpeed + 0.5) {
-            const splitSpd = Math.max(s.interceptSpeed, Math.min(speedEnteringApp, firstFlapSpeed));
-            const hasCleanPart = speedEnteringApp > splitSpd + 0.5;
-            const hasDirtyPart = splitSpd > s.interceptSpeed + 0.5;
-
-            const totalAppDrop = Math.max(0, curAlt - interceptAlt);
-            const cleanShare = (hasCleanPart && hasDirtyPart)
-              ? totalAppDrop * ((speedEnteringApp - splitSpd) / (speedEnteringApp - s.interceptSpeed))
-              : (hasCleanPart ? totalAppDrop : 0);
-
-            if (hasCleanPart) {
-              const midEndAlt = interceptAlt + (totalAppDrop - cleanShare);
-              const leg = makeDecelLeg(
-                s.decelMode === 'level' ? 'Approach Clean Decel' : 'Approach Clean CDA Decel',
-                curAlt,
-                midEndAlt,
-                speedEnteringApp,
-                splitSpd,
-                false,
-                'Clean → F1'
-              );
-              if (leg) {
-                segments.push(leg);
-                markers.push({ kind: 'flap', alt: midEndAlt, label: `${sortedFlaps[0] ? sortedFlaps[0].name : 'F1'} (${Math.round(splitSpd)}kt)`, segIndex: segments.length - 1 });
-              }
-              curAlt = midEndAlt;
-            }
-
-            if (hasDirtyPart) {
-              // Find matching flap name for target intercept speed
-              let targetFlapName = 'Configured';
-              for (const fl of sortedFlaps) {
-                if (fl.speed >= s.interceptSpeed - 5) {
-                  targetFlapName = fl.name;
-                }
-              }
-              const leg = makeDecelLeg(
-                s.decelMode === 'level' ? 'Configured Flap Decel' : 'Configured CDA Decel',
-                curAlt,
-                interceptAlt,
-                splitSpd,
-                s.interceptSpeed,
-                true,
-                targetFlapName
-              );
-              if (leg) {
-                segments.push(leg);
-              }
-              curAlt = interceptAlt;
-            }
+          // Pre-Fix Decel & Flap Buffer (level segment immediately before Target Fix)
+          if (decelBuffer > 0) {
+            const tasFix = kiasToTas(195, targetAlt, isaDevC);
+            const gsFix = Math.max(40, tasFix - windComp);
+            const bufDist = decelBuffer * (gsFix / tasFix);
+            pureDecelDeltaNm += decelBuffer;
+            pureWindDeltaNm += (bufDist - decelBuffer);
+            segments.push({ type: 'decelFix', altStart: targetAlt, altEnd: targetAlt, distNm: bufDist, tas: tasFix, gs: gsFix });
           }
 
-          // Sum descent totals (TOD -> Intercept)
           for (const seg of segments) {
-            totalDescentDistNm += seg.distNm;
-            totalDescentTimeMin += seg.timeMin;
+            todBeforeFixNm += seg.distNm;
           }
         }
 
-        // Add Final 3° ILS Leg
-        let finalFlapConfig = 'Flaps Full';
-        if (sortedFlaps.length > 0) {
-          finalFlapConfig = sortedFlaps[sortedFlaps.length - 1].name;
-        }
-        const ilsLeg = {
-          type: 'ils',
-          name: 'Final 3° ILS Glideslope',
-          altStart: interceptAlt,
-          altEnd: thresholdAlt,
-          spdStartLabel: `${Math.round(ilsStartSpd)} kt`,
-          spdEndLabel: `${Math.round(ilsEndSpd)} kt`,
-          avgTas: ilsVel.tas,
-          avgGs: ilsVel.gs,
-          distNm: ilsDistNm,
-          timeMin: ilsTimeMin,
-          vsFpm: ilsVsFpm,
-          config: finalFlapConfig
-        };
+        const todFromThrNm = todBeforeFixNm + fixDist;
 
-        // Compute distance-from-threshold for every leg (working backwards from threshold)
-        const allLegs = [...segments, ilsLeg];
-        let remDist = ilsDistNm + totalDescentDistNm;
-        for (const leg of allLegs) {
-          leg.startDistFromThr = remDist;
-          remDist = Math.max(0, remDist - leg.distNm);
-          leg.endDistFromThr = remDist;
+        // Assign distance-from-threshold coordinates working backwards from THR
+        let remNm = todFromThrNm;
+        for (const seg of segments) {
+          seg.startDistFromThr = remNm;
+          remNm = Math.max(fixDist, remNm - seg.distNm);
+          seg.endDistFromThr = remNm;
         }
 
-        const todFromInterceptNm = totalDescentDistNm;
-        const todFromThresholdNm = totalDescentDistNm + ilsDistNm;
-
-        // Effective Flight Path Angle (TOD -> Intercept)
-        const effectiveFpaDeg = todFromInterceptNm > 0.01
-          ? Math.atan(trueDeltaHToIntercept / (todFromInterceptNm * FT_PER_NM)) * (180 / Math.PI)
+        // Effective FPA (TOD -> Fix)
+        const effectiveFpaDeg = todBeforeFixNm > 0.01
+          ? Math.atan(trueDeltaH / (todBeforeFixNm * FT_PER_NM)) * (180 / Math.PI)
           : 0;
 
-        if (effectiveFpaDeg > 4.0) {
-          warnings.push({
-            level: 'red',
-            title: 'EXCESSIVE FPA (> 4.0°)',
-            msg: `Computed descent FPA is ${effectiveFpaDeg.toFixed(2)}° (> 4.0°). High energy state—reduce speed or extend track.`
-          });
-        }
+        // Final 3° ILS Vertical Speed (at ~150 KIAS average approach speed)
+        const appMidAlt = (targetAlt + thrElev) * 0.5;
+        const appTas = kiasToTas(150, appMidAlt, isaDevC);
+        const appGs = Math.max(40, appTas - windComp);
+        const finalVsFpm = appGs * TAN_3_DEG * VS_FACTOR;
 
-        // Hero Vertical Speeds
-        const initDescentLeg = segments.find(l => l.type === 'descent');
-        const decelLeg = segments.find(l => l.type === 'decel');
-        const vsInitFpm = initDescentLeg ? initDescentLeg.vsFpm : 0;
-        const vsDecelFpm = decelLeg ? decelLeg.vsFpm : 0;
+        // 3:1 Rule Quick Check
+        const rawThreeToOneNm = Math.max(0, (cruiseAlt - targetAlt) / 1000 * 3);
+        const varianceNm = todBeforeFixNm - rawThreeToOneNm;
 
-        // 3:1 Rule Cross-Check (strictly side-by-side sanity check)
-        const rawThreeToOneNm = Math.max(0, (cruiseAlt - interceptAlt) / 1000 * 3);
-        const threeToOneDeltaNm = todFromInterceptNm - rawThreeToOneNm;
-        const threeToOnePct = rawThreeToOneNm > 0 ? (threeToOneDeltaNm / rawThreeToOneNm) * 100 : 0;
-
-        // Variance attribution breakdown
-        const stillAirTrueBaseNm = trueDeltaHToIntercept / (FT_PER_NM * TAN_3_DEG);
-        const envAndGeoDeltaNm = stillAirTrueBaseNm - rawThreeToOneNm;
-
+        // Attribution breakdown (sums exactly to varianceNm)
+        const stillAirTrueBaseNm = trueDeltaH / (FT_PER_NM * TAN_3_DEG);
+        const geoEnvDeltaNm = stillAirTrueBaseNm - rawThreeToOneNm;
         const reasons = [];
-        if (Math.abs(pureWindDeltaNm) >= 0.2) {
-          reasons.push(`${pureWindDeltaNm > 0 ? 'Tailwind' : 'Headwind'} ${pureWindDeltaNm >= 0 ? '+' : ''}${pureWindDeltaNm.toFixed(1)} NM`);
+        if (Math.abs(pureWindDeltaNm) >= 0.15) {
+          reasons.push(`${pureWindDeltaNm > 0 ? 'Tailwind' : 'Headwind'} ${pureWindDeltaNm >= 0 ? '+' : '−'}${Math.abs(pureWindDeltaNm).toFixed(1)} NM`);
         }
-        if (Math.abs(pureDecelDeltaNm) >= 0.2) {
+        if (Math.abs(pureDecelDeltaNm) >= 0.15) {
           reasons.push(`Decel +${pureDecelDeltaNm.toFixed(1)} NM`);
         }
-        if (Math.abs(envAndGeoDeltaNm) >= 0.2) {
-          reasons.push(`QNH/Temp/Geo ${envAndGeoDeltaNm >= 0 ? '+' : ''}${envAndGeoDeltaNm.toFixed(1)} NM`);
+        if (Math.abs(geoEnvDeltaNm) >= 0.15) {
+          reasons.push(`QNH/Temp/3° ${geoEnvDeltaNm >= 0 ? '+' : '−'}${Math.abs(geoEnvDeltaNm).toFixed(1)} NM`);
         }
-        const deltaReasonText = reasons.length > 0 ? reasons.join(' • ') : 'Matches 3:1 nominal still-air profile';
+        const deltaReasonText = reasons.length > 0 ? reasons.join(' • ') : 'Matches raw 3:1 baseline';
 
         return {
-          valid: cruiseAlt > interceptAlt,
+          valid,
+          wpt,
+          fixDist,
+          thrElev,
+          targetAlt,
+          ftPerNm,
+          cruiseAlt,
+          windComp,
           qnhHpa,
-          paOffsetFt,
-          qnhApplied,
           qnhHeightAdjFt,
           isaDevC,
           tempFactor,
-          headwindKt,
-          crosswindKt,
-          trueDeltaHToIntercept,
-          ilsTrueHeight,
-          todFromInterceptNm,
-          todFromThresholdNm,
-          vsInitFpm,
-          vsDecelFpm,
-          vsFinalFpm: ilsVsFpm,
-          gsFinalKt: ilsVel.gs,
+          rawBaroDeltaH,
+          trueDeltaH,
+          has10kGate,
+          todBeforeFixNm,
+          todFromThrNm,
           effectiveFpaDeg,
-          finalIlsAngleDeg: ilsAngleRad * (180 / Math.PI),
-          totalDescentTimeMin,
-          totalTimeWithIlsMin: totalDescentTimeMin + ilsTimeMin,
+          finalVsFpm,
           rawThreeToOneNm,
-          threeToOneDeltaNm,
-          threeToOnePct,
+          varianceNm,
           deltaReasonText,
           segments,
-          allLegs,
-          markers,
-          sortedFlaps,
-          thresholdAlt,
-          interceptDistNm: ilsDistNm,
-          interceptTasKt: kiasToTas(s.interceptSpeed, interceptAlt, isaDevC),
           warnings
         };
       }
 
       // =========================================================================
-      // FORMATTING HELPERS
+      // VERTICAL SITUATION DISPLAY (INLINE SVG)
       // =========================================================================
-      function fmtAlt(ft) {
-        const rounded = Math.round(ft);
-        if (rounded >= 10000 && rounded % 100 === 0) {
-          return `FL${String(Math.round(rounded / 100)).padStart(3, '0')}`;
-        }
-        return `${rounded.toLocaleString()} ft`;
-      }
-
-      function fmtTime(minutes) {
-        if (!isFinite(minutes) || minutes <= 0) return '0:00';
-        const totalSec = Math.round(minutes * 60);
-        const m = Math.floor(totalSec / 60);
-        const s = totalSec % 60;
-        return `${m}:${String(s).padStart(2, '0')}`;
-      }
-
-      function fmtSigned(val, decimals, unit) {
-        const sign = val >= 0 ? '+' : '−';
-        return `${sign}${Math.abs(val).toFixed(decimals)}${unit ? ' ' + unit : ''}`;
-      }
-
-      // =========================================================================
-      // SVG VERTICAL PROFILE RENDERER
-      // =========================================================================
-      function renderVsd(res) {
+      function renderVsd(r) {
         const svg = document.getElementById('vsdSvg');
         const W = 960;
-        const H = 350;
-        const padL = 68;
-        const padR = 38;
-        const padT = 30;
-        const padB = 44;
+        const H = 390;
+        const padL = 64;
+        const padR = 36;
+        const padT = 36;
+        const padB = 46;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
 
-        if (!res.valid || res.allLegs.length === 0) {
+        if (!r.valid) {
           svg.innerHTML = `
-            <rect x="0" y="0" width="${W}" height="${H}" fill="#070b12" rx="8"/>
-            <text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#f87171" font-family="ui-monospace, monospace" font-size="16" font-weight="700">
-              INVALID VERTICAL PROFILE — CRUISE ALTITUDE MUST EXCEED INTERCEPT ALTITUDE
+            <rect x="0" y="0" width="${W}" height="${H}" fill="#070b12" rx="6"/>
+            <text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#f87171" font-family="ui-monospace, monospace" font-size="15" font-weight="700">
+              CRUISE ALTITUDE MUST EXCEED ${r.wpt} CROSSING ALTITUDE (${r.targetAlt.toLocaleString()} FT)
             </text>`;
           return;
         }
 
-        const raw3to1Total = res.rawThreeToOneNm + res.interceptDistNm;
-        const maxDist = Math.max(res.todFromThresholdNm, raw3to1Total, 15) * 1.12;
-        const maxAlt = Math.max(state.cruiseAlt, 5000) * 1.10;
-        const minAlt = Math.min(0, res.thresholdAlt);
+        // Uncompensated 3° reference top distance from threshold
+        const refTopFromThrNm = r.fixDist + ((r.cruiseAlt - r.targetAlt) / (FT_PER_NM * TAN_3_DEG));
+        const maxDistRaw = Math.max(r.todFromThrNm, refTopFromThrNm, r.fixDist + 10);
+        const maxDist = Math.ceil((maxDistRaw * 1.12) / 10) * 10;
 
-        // X maps distance from threshold: Left = maxDist, Right = 0 NM (Threshold)
+        const maxAltRaw = Math.max(r.cruiseAlt, 10000);
+        const altStep = maxAltRaw > 22000 ? 5000 : maxAltRaw > 12000 ? 2500 : 2000;
+        const maxAlt = Math.ceil((maxAltRaw * 1.10) / altStep) * altStep;
+        const minAlt = Math.min(0, r.thrElev);
+
+        // X: maxDist on left -> 0 NM on right
         const xOf = (nm) => padL + ((maxDist - nm) / maxDist) * plotW;
         const yOf = (ft) => padT + ((maxAlt - ft) / (maxAlt - minAlt)) * plotH;
 
-        let out = [];
+        const out = [];
 
-        // Background & Gradients
         out.push(`
           <defs>
-            <linearGradient id="pathFill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="cyanArea" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.18"/>
               <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01"/>
             </linearGradient>
-            <linearGradient id="ilsFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#4ade80" stop-opacity="0.22"/>
+            <linearGradient id="greenArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4ade80" stop-opacity="0.24"/>
               <stop offset="100%" stop-color="#4ade80" stop-opacity="0.02"/>
             </linearGradient>
           </defs>
           <rect x="0" y="0" width="${W}" height="${H}" fill="#070b12" rx="6"/>
         `);
 
-        // Horizontal Altitude Gridlines
-        const altStep = maxAlt > 30000 ? 5000 : maxAlt > 15000 ? 2500 : maxAlt > 6000 ? 1000 : 500;
+        // Horizontal Altitude Gridlines (FL format at/above 10,000 ft, feet below)
         for (let a = 0; a <= maxAlt; a += altStep) {
           const y = yOf(a);
           if (y < padT - 2 || y > H - padB + 2) continue;
-          out.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#162131" stroke-width="1"/>`);
-          const label = a >= 10000 ? `FL${Math.round(a / 100)}` : `${a}`;
-          out.push(`<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-family="ui-monospace, monospace" font-size="11">${label}</text>`);
+          out.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#152030" stroke-width="1"/>`);
+          const lbl = a >= 10000 ? `FL${Math.round(a / 100)}` : `${a}`;
+          out.push(`<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-family="ui-monospace, monospace" font-size="11">${lbl}</text>`);
         }
 
-        // Vertical Distance Gridlines (NM from Threshold)
-        const distStep = maxDist > 120 ? 20 : maxDist > 60 ? 10 : maxDist > 25 ? 5 : 2;
+        // Vertical Distance Gridlines (every 10 NM, or 20 NM if > 170 NM)
+        const distStep = maxDist > 170 ? 20 : 10;
         for (let d = 0; d <= maxDist; d += distStep) {
           const x = xOf(d);
           if (x < padL - 2 || x > W - padR + 2) continue;
-          out.push(`<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="#162131" stroke-width="1"/>`);
+          out.push(`<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="#152030" stroke-width="1"/>`);
           out.push(`<text x="${x.toFixed(1)}" y="${H - padB + 18}" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="11">${d}</text>`);
         }
 
-        // Axis borders & labels
+        // Axes & X-axis title
         out.push(`<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#2d3e56" stroke-width="1.5"/>`);
         out.push(`<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#2d3e56" stroke-width="1.5"/>`);
         out.push(`<text x="${padL + plotW / 2}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="11" font-weight="600">DISTANCE TO THRESHOLD (NM)</text>`);
 
-        // 10,000 ft Speed Limit Reference Line (if cruise > 10,000 and enabled)
-        if (state.speedLimit250 && state.cruiseAlt > 10000 && state.interceptAlt < 10000) {
+        // 10,000 FT / 250 KT LIMIT Horizontal Dashed Line
+        if (r.has10kGate) {
           const y10k = yOf(10000);
-          out.push(`<line x1="${padL}" y1="${y10k.toFixed(1)}" x2="${W - padR}" y2="${y10k.toFixed(1)}" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="5 5"/>`);
-          out.push(`<text x="${padL + 6}" y="${(y10k - 5).toFixed(1)}" fill="#38bdf8" fill-opacity="0.85" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000 FT / 250 KT LIMIT</text>`);
+          out.push(`<line x1="${padL}" y1="${y10k.toFixed(1)}" x2="${W - padR}" y2="${y10k.toFixed(1)}" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="1.1" stroke-dasharray="5 5"/>`);
+          out.push(`<text x="${padL + 8}" y="${(y10k - 6).toFixed(1)}" fill="#38bdf8" fill-opacity="0.9" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000 FT / 250 KT LIMIT</text>`);
         }
 
-        // Uncompensated 3° Reference Line (dashed, from FAF back to cruiseAlt at pure 3:1 / 3°)
-        const refTopNm = res.interceptDistNm + ((state.cruiseAlt - state.interceptAlt) / (FT_PER_NM * TAN_3_DEG));
-        const refTopX = xOf(refTopNm);
-        const refTopY = yOf(state.cruiseAlt);
+        // Uncompensated 3° Reference Line (dashed slate from Fix up to Cruise)
+        const refTopX = xOf(refTopFromThrNm);
+        const refTopY = yOf(r.cruiseAlt);
+        const fixX = xOf(r.fixDist);
+        const fixY = yOf(r.targetAlt);
         out.push(`
-          <line x1="${refTopX.toFixed(1)}" y1="${refTopY.toFixed(1)}"
-                x2="${xOf(res.interceptDistNm).toFixed(1)}" y2="${yOf(state.interceptAlt).toFixed(1)}"
-                stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="6 5" stroke-opacity="0.75"/>
-          <text x="${Math.min(W - padR - 4, refTopX + 10).toFixed(1)}" y="${(refTopY + 14).toFixed(1)}" text-anchor="start"
-                fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">3° REF (${refTopNm.toFixed(1)} NM)</text>
+          <line x1="${refTopX.toFixed(1)}" y1="${refTopY.toFixed(1)}" x2="${fixX.toFixed(1)}" y2="${fixY.toFixed(1)}"
+                stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="6 5" stroke-opacity="0.72"/>
+          <text x="${Math.min(W - padR - 4, refTopX + 18).toFixed(1)}" y="${(refTopY + 12).toFixed(1)}" text-anchor="start"
+                fill="#94a3b8" stroke="#070b12" stroke-width="4" paint-order="stroke" font-family="ui-monospace, monospace" font-size="10">3° REF (${refTopFromThrNm.toFixed(1)} NM)</text>
         `);
 
-        // Build Compensated Descent Polyline (Cruise level lead-in -> TOD -> Intercept)
-        const todX = xOf(res.todFromThresholdNm);
-        const todY = yOf(state.cruiseAlt);
-        const leadInX = Math.max(padL, todX - 55);
+        // Compensated Descent Path (Cruise lead-in -> TOD -> Target Fix)
+        const todX = xOf(r.todFromThrNm);
+        const todY = yOf(r.cruiseAlt);
+        const leadInX = Math.max(padL, todX - 60);
 
-        // Cruise lead-in line
-        out.push(`<line x1="${leadInX.toFixed(1)}" y1="${todY.toFixed(1)}" x2="${todX.toFixed(1)}" y2="${todY.toFixed(1)}" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.5"/>`);
+        out.push(`<line x1="${leadInX.toFixed(1)}" y1="${todY.toFixed(1)}" x2="${todX.toFixed(1)}" y2="${todY.toFixed(1)}" stroke="#38bdf8" stroke-width="2.2" stroke-opacity="0.55"/>`);
 
-        // Descent points (TOD -> Intercept)
-        const descentPts = [[todX, todY]];
-        for (const seg of res.segments) {
-          descentPts.push([xOf(seg.endDistFromThr), yOf(seg.altEnd)]);
+        const pts = [[todX, todY]];
+        for (const seg of r.segments) {
+          pts.push([xOf(seg.endDistFromThr), yOf(seg.altEnd)]);
         }
+        const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+        const lastP = pts[pts.length - 1];
+        const areaD = `${pathD} L${lastP[0].toFixed(1)},${(H - padB).toFixed(1)} L${todX.toFixed(1)},${(H - padB).toFixed(1)} Z`;
 
-        const descentPathD = descentPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-        const lastDesc = descentPts[descentPts.length - 1];
-        const fillD = `${descentPathD} L${lastDesc[0].toFixed(1)},${(H - padB).toFixed(1)} L${todX.toFixed(1)},${(H - padB).toFixed(1)} Z`;
+        out.push(`<path d="${areaD}" fill="url(#cyanArea)"/>`);
+        out.push(`<path d="${pathD}" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`);
 
-        out.push(`<path d="${fillD}" fill="url(#pathFill)"/>`);
-        out.push(`<path d="${descentPathD}" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`);
+        // Amber Decel Segments (10,000 ft decel & Pre-Fix Decel / Flap Gate)
+        for (const seg of r.segments) {
+          if (seg.type === 'decel10k' || seg.type === 'decelFix') {
+            const x1 = xOf(seg.startDistFromThr);
+            const y1 = yOf(seg.altStart);
+            const x2 = xOf(seg.endDistFromThr);
+            const y2 = yOf(seg.altEnd);
+            out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>`);
 
-        // Highlight decel segments in amber
-        for (const seg of res.segments) {
-          if (seg.type === 'decel') {
-            out.push(`
-              <line x1="${xOf(seg.startDistFromThr).toFixed(1)}" y1="${yOf(seg.altStart).toFixed(1)}"
-                    x2="${xOf(seg.endDistFromThr).toFixed(1)}" y2="${yOf(seg.altEnd).toFixed(1)}"
-                    stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
-            `);
+            if (seg.type === 'decel10k') {
+              // Cyan dot + label where path crosses 10,000 ft / 250 kt
+              out.push(`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4.2" fill="#38bdf8" stroke="#06090e" stroke-width="1.5"/>`);
+              out.push(`<text x="${(x2 - 8).toFixed(1)}" y="${(y2 + 15).toFixed(1)}" text-anchor="end" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000ft / 250kt</text>`);
+            }
           }
         }
 
-        // Final 3° ILS Path (Intercept -> Threshold)
-        const fafX = xOf(res.interceptDistNm);
-        const fafY = yOf(state.interceptAlt);
+        // Final 3° ILS Segment (Target Fix -> Threshold)
         const thrX = xOf(0);
-        const thrY = yOf(res.thresholdAlt);
+        const thrY = yOf(r.thrElev);
+        out.push(`<polygon points="${fixX.toFixed(1)},${fixY.toFixed(1)} ${thrX.toFixed(1)},${thrY.toFixed(1)} ${thrX.toFixed(1)},${(H - padB).toFixed(1)} ${fixX.toFixed(1)},${(H - padB).toFixed(1)}" fill="url(#greenArea)"/>`);
+        out.push(`<line x1="${fixX.toFixed(1)}" y1="${fixY.toFixed(1)}" x2="${thrX.toFixed(1)}" y2="${thrY.toFixed(1)}" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>`);
 
-        out.push(`<polygon points="${fafX.toFixed(1)},${fafY.toFixed(1)} ${thrX.toFixed(1)},${thrY.toFixed(1)} ${thrX.toFixed(1)},${(H - padB).toFixed(1)} ${fafX.toFixed(1)},${(H - padB).toFixed(1)}" fill="url(#ilsFill)"/>`);
-        out.push(`<line x1="${fafX.toFixed(1)}" y1="${fafY.toFixed(1)}" x2="${thrX.toFixed(1)}" y2="${thrY.toFixed(1)}" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>`);
-
-        // Runway Threshold Marker
-        out.push(`<rect x="${(thrX - 4).toFixed(1)}" y="${(thrY - 2).toFixed(1)}" width="12" height="4" fill="#f1f5f9" rx="1"/>`);
+        // Threshold Marker (Small white runway bar + green THR label)
+        out.push(`<rect x="${(thrX - 5).toFixed(1)}" y="${(thrY - 2).toFixed(1)}" width="12" height="4" fill="#f1f5f9" rx="1"/>`);
         out.push(`<text x="${(thrX + 2).toFixed(1)}" y="${(thrY - 8).toFixed(1)}" text-anchor="end" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10" font-weight="700">THR</text>`);
 
-        // TOD Marker (Diamond + Callout)
+        // TOD Marker (Cyan diamond + rounded cyan-bordered callout box above)
+        const todLabel = `TOD ${r.todFromThrNm.toFixed(1)} NM`;
+        const todBoxW = Math.max(98, todLabel.length * 6.8 + 16);
+        const todBoxX = Math.max(padL, Math.min(W - padR - todBoxW, todX - todBoxW / 2));
+        const todBoxY = Math.max(6, todY - 29);
         out.push(`
           <polygon points="${todX.toFixed(1)},${(todY - 6).toFixed(1)} ${(todX + 6).toFixed(1)},${todY.toFixed(1)} ${todX.toFixed(1)},${(todY + 6).toFixed(1)} ${(todX - 6).toFixed(1)},${todY.toFixed(1)}"
                    fill="#38bdf8" stroke="#06090e" stroke-width="1.5"/>
-          <rect x="${Math.max(padL, todX - 48).toFixed(1)}" y="${Math.max(4, todY - 27).toFixed(1)}" width="96" height="17" rx="3" fill="#0c121b" stroke="#38bdf8" stroke-width="1"/>
-          <text x="${Math.max(padL + 48, todX).toFixed(1)}" y="${Math.max(16, todY - 15).toFixed(1)}" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="10" font-weight="700">TOD ${res.todFromThresholdNm.toFixed(1)} NM</text>
+          <rect x="${todBoxX.toFixed(1)}" y="${todBoxY.toFixed(1)}" width="${todBoxW.toFixed(1)}" height="19" rx="4" fill="#0c121b" stroke="#38bdf8" stroke-width="1.2"/>
+          <text x="${(todBoxX + todBoxW / 2).toFixed(1)}" y="${(todBoxY + 13).toFixed(1)}" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="10" font-weight="700">${todLabel}</text>
         `);
 
-        // Intermediate Gate Markers (Crossover, 10k, Flap)
-        let lastLabelX = -999;
-        for (const m of res.markers) {
-          const seg = res.segments[m.segIndex];
-          if (!seg) continue;
-          const mx = xOf(seg.endDistFromThr);
-          const my = yOf(m.alt);
-          const color = m.kind === 'flap' ? '#fbbf24' : '#38bdf8';
-          out.push(`<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4" fill="${color}" stroke="#06090e" stroke-width="1.5"/>`);
-          if (Math.abs(mx - lastLabelX) > 62 && Math.abs(mx - fafX) > 45 && Math.abs(mx - todX) > 45) {
-            if (m.kind === 'crossover') {
-              out.push(`<text x="${(mx - 10).toFixed(1)}" y="${(my + 4).toFixed(1)}" text-anchor="end" fill="${color}" font-family="ui-monospace, monospace" font-size="10" font-weight="700">${m.label}</text>`);
-            } else {
-              out.push(`<text x="${(mx - 8).toFixed(1)}" y="${(my + 14).toFixed(1)}" text-anchor="end" fill="${color}" font-family="ui-monospace, monospace" font-size="10" font-weight="700">${m.label}</text>`);
-            }
-            lastLabelX = mx;
-          }
-        }
-
-        // ILS Intercept Point (FAF) Marker
+        // Target Fix Marker (Green circle + vertical dashed green drop line + rounded green-bordered callout box)
+        const fixLabel = `${r.wpt} ${r.fixDist.toFixed(1)} NM / ${r.targetAlt}`;
+        const fixBoxW = Math.max(126, fixLabel.length * 6.6 + 16);
+        const fixBoxX = Math.max(padL, Math.min(W - padR - fixBoxW, fixX - fixBoxW / 2));
+        const fixBoxY = Math.max(padT + 2, fixY - 31);
         out.push(`
-          <circle cx="${fafX.toFixed(1)}" cy="${fafY.toFixed(1)}" r="5.5" fill="#4ade80" stroke="#06090e" stroke-width="1.8"/>
-          <line x1="${fafX.toFixed(1)}" y1="${(fafY + 6).toFixed(1)}" x2="${fafX.toFixed(1)}" y2="${(H - padB).toFixed(1)}" stroke="#4ade80" stroke-opacity="0.35" stroke-dasharray="3 3"/>
-          <rect x="${Math.min(W - padR - 118, Math.max(padL, fafX - 59)).toFixed(1)}" y="${Math.max(padT + 2, fafY - 29).toFixed(1)}" width="118" height="18" rx="3" fill="#0c121b" stroke="#4ade80" stroke-width="1"/>
-          <text x="${Math.min(W - padR - 59, Math.max(padL + 59, fafX)).toFixed(1)}" y="${Math.max(padT + 14, fafY - 17).toFixed(1)}" text-anchor="middle" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10" font-weight="700">FAF ${res.interceptDistNm.toFixed(1)} NM / ${state.interceptAlt}</text>
+          <line x1="${fixX.toFixed(1)}" y1="${(fixY + 6).toFixed(1)}" x2="${fixX.toFixed(1)}" y2="${(H - padB).toFixed(1)}" stroke="#4ade80" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <circle cx="${fixX.toFixed(1)}" cy="${fixY.toFixed(1)}" r="5.5" fill="#4ade80" stroke="#06090e" stroke-width="1.8"/>
+          <rect x="${fixBoxX.toFixed(1)}" y="${fixBoxY.toFixed(1)}" width="${fixBoxW.toFixed(1)}" height="19" rx="4" fill="#0c121b" stroke="#4ade80" stroke-width="1.2"/>
+          <text x="${(fixBoxX + fixBoxW / 2).toFixed(1)}" y="${(fixBoxY + 13).toFixed(1)}" text-anchor="middle" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10" font-weight="700">${fixLabel}</text>
         `);
 
         svg.innerHTML = out.join('');
       }
 
       // =========================================================================
-      // DOM RENDERING & UI BINDING
+      // UI SYNC & LIVE RENDERING
       // =========================================================================
-      function renderFlapTable() {
-        const tbody = document.getElementById('flapTableBody');
-        tbody.innerHTML = state.flaps.map((fl, idx) => `
-          <tr>
-            <td><input type="text" class="flap-input name-in" data-flap-idx="${idx}" data-flap-field="name" value="${escapeAttr(fl.name)}" aria-label="Flap setting name"/></td>
-            <td><input type="number" class="flap-input" data-flap-idx="${idx}" data-flap-field="speed" value="${fl.speed}" step="5" min="60" max="280" inputmode="numeric" aria-label="Flap maneuvering speed"/></td>
-            <td><input type="number" class="flap-input" data-flap-idx="${idx}" data-flap-field="gateNm" value="${fl.gateNm}" step="0.5" min="1" max="30" inputmode="decimal" aria-label="Flap distance gate"/></td>
-            <td><button type="button" class="btn-icon" data-flap-del="${idx}" title="Remove flap row" aria-label="Remove flap row">&times;</button></td>
-          </tr>
-        `).join('');
-      }
-
-      function escapeAttr(str) {
-        return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      }
-
       function syncInputsFromState() {
+        document.getElementById('wptName').value = state.wptName;
+        document.getElementById('fixDist').value = state.fixDist;
+        document.getElementById('thrElev').value = state.thrElev;
         document.getElementById('cruiseAlt').value = state.cruiseAlt;
-        document.getElementById('initSpeed').value = state.initSpeed;
-        document.getElementById('initSpeed').step = state.initSpeedMode === 'mach' ? '0.01' : '5';
-        document.getElementById('initSpeedUnit').textContent = state.initSpeedMode === 'mach' ? 'M' : 'KIAS';
-
-        document.getElementById('interceptAlt').value = state.interceptAlt;
-        document.getElementById('interceptDist').value = state.interceptDist;
-        document.getElementById('interceptSpeed').value = state.interceptSpeed;
-        document.getElementById('fieldElev').value = state.fieldElev;
-
-        document.getElementById('qnhVal').value = state.qnhVal;
-        document.getElementById('qnhVal').step = state.qnhUnit === 'inhg' ? '0.01' : '1';
-        document.getElementById('qnhUnit').textContent = state.qnhUnit === 'inhg' ? 'inHg' : 'hPa';
-
+        document.getElementById('windComp').value = state.windComp;
+        document.getElementById('qnhHpa').value = state.qnhHpa;
         document.getElementById('surfTemp').value = state.surfTemp;
-        document.getElementById('transAlt').value = state.transAlt;
-        document.getElementById('windComponent').value = state.windComponent;
-        document.getElementById('windDir').value = state.windDir;
-        document.getElementById('windSpd').value = state.windSpd;
-        document.getElementById('rwyHdg').value = state.rwyHdg;
+        document.getElementById('decelBuffer').value = state.decelBuffer;
 
-        document.getElementById('cleanDescentSpd').value = state.cleanDescentSpd;
-        document.getElementById('cleanDecelRate').value = state.cleanDecelRate;
-        document.getElementById('dirtyDecelRate').value = state.dirtyDecelRate;
-        document.getElementById('speedLimit250').checked = state.speedLimit250;
-
-        // Toggle active buttons
-        setSegActive('refInterceptBtn', 'refThresholdBtn', state.refPoint === 'intercept');
-        setSegActive('spdMachBtn', 'spdKiasBtn', state.initSpeedMode === 'mach');
-        setSegActive('qnhHpaBtn', 'qnhInhgBtn', state.qnhUnit === 'hpa');
-        setSegActive('windDirectBtn', 'windVectorBtn', state.windMode === 'direct');
-        setSegActive('decelLevelBtn', 'decelCdaBtn', state.decelMode === 'level');
-
-        document.getElementById('windDirectGroup').style.display = state.windMode === 'direct' ? 'grid' : 'none';
-        document.getElementById('windVectorGroup').style.display = state.windMode === 'vector' ? 'grid' : 'none';
-
-        renderFlapTable();
-      }
-
-      function setSegActive(idA, idB, isA) {
-        document.getElementById(idA).classList.toggle('active', isA);
-        document.getElementById(idB).classList.toggle('active', !isA);
+        document.getElementById('modeExactBtn').classList.toggle('active', state.anchorMode === 'exact');
+        document.getElementById('mode3to1Btn').classList.toggle('active', state.anchorMode === '3to1');
       }
 
       function updateUI() {
         saveState();
-        const res = computeProfile(state);
+        const r = compute(state);
 
-        // Input inline hints
-        document.getElementById('cruiseFlHint').textContent = state.cruiseAlt >= 10000
-          ? `FL${Math.round(state.cruiseAlt / 100)}`
-          : `${Math.round(state.cruiseAlt)} MSL`;
-        document.getElementById('interceptAglHint').textContent = `${Math.max(0, Math.round(state.interceptAlt - state.fieldElev))} AGL`;
-        document.getElementById('fafAngleHint').textContent = `${res.finalIlsAngleDeg.toFixed(2)}° GS`;
-        document.getElementById('interceptTasHint').textContent = `${Math.round(res.interceptTasKt)} TAS`;
+        // Input panel hints & live target altitude
+        document.getElementById('anchorRateHint').textContent = state.anchorMode === 'exact' ? '318.4 FT/NM' : '300.0 FT/NM';
+        document.getElementById('anchorComputedLabel').textContent = `TARGET CROSSING AT ${r.wpt}`;
+        document.getElementById('anchorComputedVal').textContent = `${r.targetAlt.toLocaleString()} FT`;
 
-        document.getElementById('isaDevHint').textContent = `ISA ${res.isaDevC >= 0 ? '+' : '−'}${Math.abs(res.isaDevC).toFixed(0)}°C`;
-        document.getElementById('taAppliedHint').textContent = res.qnhApplied ? 'STD→QNH' : 'LOCAL QNH';
+        document.getElementById('cruiseFlHint').textContent = r.cruiseAlt >= 10000
+          ? `FL${Math.round(r.cruiseAlt / 100)}`
+          : `${Math.round(r.cruiseAlt)} MSL`;
+        document.getElementById('altToLoseHint').textContent = r.valid
+          ? `ΔH ${Math.round(r.rawBaroDeltaH).toLocaleString()} FT`
+          : 'INVALID ΔH';
 
-        const hw = res.headwindKt;
-        const windLabel = Math.abs(hw) < 0.5 ? 'CALM' : (hw > 0 ? `${Math.round(hw)} KT HW` : `${Math.round(Math.abs(hw))} KT TW`);
-        document.getElementById('windCompTag').textContent = windLabel;
-        document.getElementById('vecResultHint').textContent = `${windLabel} / XW ${Math.round(Math.abs(res.crosswindKt))} KT`;
+        const windTxt = Math.abs(r.windComp) < 0.5 ? 'CALM' : (r.windComp > 0 ? `${Math.round(r.windComp)} KT HW` : `${Math.round(Math.abs(r.windComp))} KT TW`);
+        document.getElementById('windTagHint').textContent = windTxt;
+        document.getElementById('qnhTagHint').textContent = r.qnhHpa === 1013 ? 'STD' : (r.qnhHpa < 1013 ? 'LOW' : 'HIGH');
+        document.getElementById('isaDevHint').textContent = `ISA ${r.isaDevC >= 0 ? '+' : '−'}${Math.abs(r.isaDevC).toFixed(0)}°C`;
 
-        // Environment Telemetry Strip
-        const qnhEl = document.getElementById('statQnhDelta');
-        qnhEl.textContent = `${res.qnhHeightAdjFt >= 0 ? '+' : '−'}${Math.abs(Math.round(res.qnhHeightAdjFt))} ft`;
-        qnhEl.className = 'env-stat-val ' + (Math.abs(res.qnhHeightAdjFt) > 300 ? 'amber' : 'cyan');
+        // Environment strip
+        const qnhEl = document.getElementById('statQnhAdj');
+        qnhEl.textContent = `${r.qnhHeightAdjFt >= 0 ? '+' : '−'}${Math.abs(Math.round(r.qnhHeightAdjFt))} ft`;
+        qnhEl.className = 'env-stat-val ' + (Math.abs(r.qnhHeightAdjFt) > 300 ? 'amber' : 'cyan');
 
-        const tempPct = (res.tempFactor - 1) * 100;
+        const tempPct = (r.tempFactor - 1) * 100;
         const tempEl = document.getElementById('statTempFactor');
-        tempEl.textContent = `${res.tempFactor.toFixed(3)} (${tempPct >= 0 ? '+' : ''}${tempPct.toFixed(1)}%)`;
-        tempEl.className = 'env-stat-val ' + (res.isaDevC <= -15 ? 'amber' : '');
+        tempEl.textContent = `${r.tempFactor.toFixed(3)} (${tempPct >= 0 ? '+' : ''}${tempPct.toFixed(1)}%)`;
+        tempEl.className = 'env-stat-val ' + (r.isaDevC <= -15 ? 'amber' : '');
 
-        const effWindEl = document.getElementById('statEffWind');
-        effWindEl.textContent = windLabel;
-        effWindEl.className = 'env-stat-val ' + (hw < -40 ? 'amber' : '');
+        document.getElementById('statFinalVs').textContent = `−${Math.round(r.finalVsFpm)} fpm`;
 
-        // Input validation highlights
-        document.getElementById('wrapCruiseAlt').classList.toggle('invalid', state.cruiseAlt <= state.interceptAlt);
-        document.getElementById('wrapInterceptAlt').classList.toggle('invalid', state.cruiseAlt <= state.interceptAlt);
-        document.getElementById('wrapQnh').classList.toggle('invalid', res.qnhHpa < 940 || res.qnhHpa > 1060);
-        document.getElementById('wrapWindComp').classList.toggle('warn', res.headwindKt < -100 || res.headwindKt > 150);
+        // Input validation states
+        document.getElementById('wrapCruiseAlt').classList.toggle('invalid', !r.valid);
+        document.getElementById('wrapQnh').classList.toggle('invalid', r.qnhHpa < 950 || r.qnhHpa > 1050);
+        document.getElementById('wrapWind').classList.toggle('warn', r.windComp < -100);
 
-        // Render Warnings
-        const warnBox = document.getElementById('warningsContainer');
-        warnBox.innerHTML = res.warnings.map(w => `
+        // Warnings
+        document.getElementById('warningsContainer').innerHTML = r.warnings.map(w => `
           <div class="alert-box ${w.level}">
             <span class="alert-badge">${w.level === 'red' ? 'WARN' : 'CAUT'}</span>
             <div class="alert-text"><strong>${w.title}:</strong> ${w.msg}</div>
           </div>
         `).join('');
 
-        // Hero Cards
-        document.getElementById('heroTargetTag').textContent = state.refPoint === 'intercept' ? 'TO FAF' : 'TO THR';
-        document.getElementById('heroTodIntercept').innerHTML = res.valid
-          ? `${res.todFromInterceptNm.toFixed(1)}<span class="hero-unit">NM</span>`
+        // Hero Card 1: Target at [Waypoint]
+        document.getElementById('heroTargetTitle').textContent = `TARGET AT ${r.wpt}`;
+        document.getElementById('heroTargetAlt').innerHTML = `${r.targetAlt.toLocaleString()}<span class="hero-unit">FT</span>`;
+        document.getElementById('heroTargetSub').textContent = `Required crossing altitude at ${r.fixDist.toFixed(1)} NM`;
+        document.getElementById('heroTargetFormula').textContent = `${r.fixDist.toFixed(1)} × ${r.ftPerNm} + ${r.thrElev}`;
+        document.getElementById('heroTrueDeltaH').textContent = r.valid ? `${Math.round(r.trueDeltaH).toLocaleString()} ft` : '---';
+
+        // Hero Card 2: TOD Distance
+        document.getElementById('heroTodBadge').textContent = `BEFORE ${r.wpt}`;
+        document.getElementById('heroTodBeforeFix').innerHTML = r.valid
+          ? `${r.todBeforeFixNm.toFixed(1)}<span class="hero-unit">NM</span>`
           : `--.-<span class="hero-unit">NM</span>`;
-        document.getElementById('heroTodThreshold').textContent = res.valid ? `${res.todFromThresholdNm.toFixed(1)} NM` : '--.- NM';
-        document.getElementById('heroTrueHeight').textContent = res.valid ? `${Math.round(res.trueDeltaHToIntercept).toLocaleString()} ft` : '--,--- ft';
+        document.getElementById('heroTodCaption').textContent = `Start descent before ${r.wpt}`;
+        document.getElementById('heroTodFromThr').textContent = r.valid ? `${r.todFromThrNm.toFixed(1)} NM` : '--.- NM';
+        document.getElementById('heroFpa').textContent = r.valid ? `${r.effectiveFpaDeg.toFixed(2)}°` : '--.--°';
 
-        const vsFinalEl = document.getElementById('heroVsFinal');
-        vsFinalEl.innerHTML = `−${Math.round(res.vsFinalFpm).toLocaleString()}<span class="hero-unit">FPM</span>`;
-        vsFinalEl.className = 'hero-main ' + (res.vsFinalFpm > 1000 ? 'amber' : '');
-        document.getElementById('heroGsFinal').textContent = Math.round(res.gsFinalKt);
-        document.getElementById('heroVsInit').textContent = res.valid ? `−${Math.round(res.vsInitFpm).toLocaleString()} fpm` : '---- fpm';
-        document.getElementById('heroVsDecel').textContent = res.valid
-          ? (res.vsDecelFpm < 1 ? '0 fpm (LEVEL)' : `−${Math.round(res.vsDecelFpm).toLocaleString()} fpm`)
-          : '---- fpm';
-
-        const fpaEl = document.getElementById('heroFpa');
-        fpaEl.innerHTML = res.valid ? `${res.effectiveFpaDeg.toFixed(2)}<span class="hero-unit">°</span>` : `--.--<span class="hero-unit">°</span>`;
-        fpaEl.className = 'hero-main ' + (res.effectiveFpaDeg > 4.0 ? 'red' : res.effectiveFpaDeg > 3.4 ? 'amber' : '');
-        document.getElementById('heroFpaIls').textContent = `${res.finalIlsAngleDeg.toFixed(2)}°`;
-        document.getElementById('heroTotalTime').textContent = res.valid ? fmtTime(res.totalTimeWithIlsMin) : '--:--';
-
-        // 3:1 Sanity Check Card
-        const deltaEl = document.getElementById('heroThreeToOneDelta');
-        if (res.valid) {
-          const sign = res.threeToOneDeltaNm >= 0 ? '+' : '−';
-          deltaEl.innerHTML = `${sign}${Math.abs(res.threeToOneDeltaNm).toFixed(1)}<span class="hero-unit">NM</span>`;
-          deltaEl.className = 'hero-main ' + (Math.abs(res.threeToOneDeltaNm) > 8 ? 'amber' : 'cyan');
+        // Hero Card 3: 3:1 Rule Quick Check
+        const deltaEl = document.getElementById('heroDeltaNm');
+        if (r.valid) {
+          const sign = r.varianceNm >= 0 ? '+' : '−';
+          deltaEl.innerHTML = `${sign}${Math.abs(r.varianceNm).toFixed(1)}<span class="hero-unit">NM</span>`;
+          deltaEl.className = 'hero-main ' + (Math.abs(r.varianceNm) > 8 ? 'amber' : 'cyan');
         } else {
           deltaEl.innerHTML = `--.-<span class="hero-unit">NM</span>`;
+          deltaEl.className = 'hero-main red';
         }
-        document.getElementById('heroRawThreeToOne').textContent = `${res.rawThreeToOneNm.toFixed(1)} NM`;
-        document.getElementById('heroDeltaBreakdown').textContent = res.valid ? res.deltaReasonText : 'Fix invalid altitude inputs';
+        document.getElementById('heroRaw3to1').textContent = `${r.rawThreeToOneNm.toFixed(1)} NM`;
+        document.getElementById('heroDeltaBreakdown').textContent = r.valid ? r.deltaReasonText : 'Cruise altitude below target fix';
 
-        // Segment Breakdown Table
-        const tbody = document.getElementById('segmentsTableBody');
-        const tfoot = document.getElementById('segmentsTableFoot');
-        document.getElementById('segCountHint').textContent = `${res.allLegs.length} LEGS`;
-
-        tbody.innerHTML = res.allLegs.map(leg => {
-          const rowClass = leg.type === 'ils' ? 'leg-ils' : leg.type === 'decel' ? 'leg-decel' : '';
-          const pillClass = leg.type === 'ils' ? 'ils' : (leg.config !== 'Clean' ? 'flaps' : '');
-          const vsClass = leg.vsFpm > 2500 ? 'val-amber' : (leg.type === 'ils' && leg.vsFpm > 1000 ? 'val-amber' : 'val-green');
-          const vsText = leg.vsFpm < 1 ? '0 fpm' : `−${Math.round(leg.vsFpm).toLocaleString()}`;
-          return `
-            <tr class="${rowClass}">
-              <td><strong>${leg.name}</strong></td>
-              <td class="mono">${fmtAlt(leg.altStart)} <span class="val-muted">→</span> ${fmtAlt(leg.altEnd)}</td>
-              <td class="mono val-cyan">${leg.spdStartLabel} <span class="val-muted">→</span> ${leg.spdEndLabel}</td>
-              <td class="mono num">${Math.round(leg.avgTas)} / <span class="val-green">${Math.round(leg.avgGs)}</span> kt</td>
-              <td class="mono num val-cyan">${leg.distNm.toFixed(1)}</td>
-              <td class="mono num val-muted">${leg.startDistFromThr.toFixed(1)} → ${leg.endDistFromThr.toFixed(1)}</td>
-              <td class="mono num">${fmtTime(leg.timeMin)}</td>
-              <td class="mono num ${vsClass}">${vsText}</td>
-              <td><span class="config-pill ${pillClass}">${leg.config}</span></td>
-            </tr>
-          `;
-        }).join('');
-
-        tfoot.innerHTML = `
-          <tr>
-            <td>TOTAL PROFILE (TOD → THR)</td>
-            <td class="mono">${fmtAlt(state.cruiseAlt)} → ${fmtAlt(res.thresholdAlt)}</td>
-            <td class="mono val-muted">FPA ${res.effectiveFpaDeg.toFixed(2)}°</td>
-            <td class="mono num val-muted">—</td>
-            <td class="mono num val-cyan">${res.todFromThresholdNm.toFixed(1)} NM</td>
-            <td class="mono num val-green">FAF ${res.interceptDistNm.toFixed(1)}</td>
-            <td class="mono num">${fmtTime(res.totalTimeWithIlsMin)}</td>
-            <td class="mono num val-amber">ILS −${Math.round(res.vsFinalFpm)}</td>
-            <td><span class="config-pill ils">LAND</span></td>
-          </tr>
-        `;
-
-        // Render SVG Vertical Profile
-        renderVsd(res);
+        // Render VSD SVG
+        renderVsd(r);
       }
 
       // =========================================================================
-      // EVENT LISTENERS (Live Calculation on Every Change)
+      // EVENT LISTENERS (Live Recalculation on Every Change)
       // =========================================================================
-      const numericFields = [
-        'cruiseAlt', 'initSpeed', 'interceptAlt', 'interceptDist',
-        'interceptSpeed', 'fieldElev', 'qnhVal', 'surfTemp', 'transAlt',
-        'windComponent', 'windDir', 'windSpd', 'rwyHdg',
-        'cleanDescentSpd', 'cleanDecelRate', 'dirtyDecelRate'
-      ];
+      document.getElementById('wptName').addEventListener('input', (e) => {
+        state.wptName = e.target.value.toUpperCase();
+        updateUI();
+      });
 
-      numericFields.forEach(id => {
+      ['fixDist', 'thrElev', 'cruiseAlt', 'windComp', 'qnhHpa', 'surfTemp', 'decelBuffer'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           const val = parseFloat(el.value);
@@ -2458,128 +1476,30 @@
         });
       });
 
-      document.getElementById('speedLimit250').addEventListener('change', (e) => {
-        state.speedLimit250 = e.target.checked;
-        updateUI();
-      });
-
-      // Segmented toggles
-      document.getElementById('refInterceptBtn').addEventListener('click', () => {
-        state.refPoint = 'intercept';
-        setSegActive('refInterceptBtn', 'refThresholdBtn', true);
-        updateUI();
-      });
-      document.getElementById('refThresholdBtn').addEventListener('click', () => {
-        state.refPoint = 'threshold';
-        setSegActive('refInterceptBtn', 'refThresholdBtn', false);
-        updateUI();
-      });
-
-      document.getElementById('spdMachBtn').addEventListener('click', () => {
-        if (state.initSpeedMode === 'mach') return;
-        const m = kiasToMach(state.initSpeed, state.cruiseAlt);
-        state.initSpeedMode = 'mach';
-        state.initSpeed = Number(Math.max(0.3, Math.min(0.95, m)).toFixed(2));
-        syncInputsFromState();
-        updateUI();
-      });
-      document.getElementById('spdKiasBtn').addEventListener('click', () => {
-        if (state.initSpeedMode === 'kias') return;
-        const kias = machToKias(state.initSpeed, state.cruiseAlt);
-        state.initSpeedMode = 'kias';
-        state.initSpeed = Math.round(kias / 5) * 5;
+      document.getElementById('modeExactBtn').addEventListener('click', () => {
+        state.anchorMode = 'exact';
         syncInputsFromState();
         updateUI();
       });
 
-      document.getElementById('qnhHpaBtn').addEventListener('click', () => {
-        if (state.qnhUnit === 'hpa') return;
-        state.qnhVal = Math.round(state.qnhVal * HPA_PER_INHG);
-        state.qnhUnit = 'hpa';
-        syncInputsFromState();
-        updateUI();
-      });
-      document.getElementById('qnhInhgBtn').addEventListener('click', () => {
-        if (state.qnhUnit === 'inhg') return;
-        state.qnhVal = Number((state.qnhVal / HPA_PER_INHG).toFixed(2));
-        state.qnhUnit = 'inhg';
+      document.getElementById('mode3to1Btn').addEventListener('click', () => {
+        state.anchorMode = '3to1';
         syncInputsFromState();
         updateUI();
       });
 
-      document.getElementById('windDirectBtn').addEventListener('click', () => {
-        state.windMode = 'direct';
-        syncInputsFromState();
-        updateUI();
-      });
-      document.getElementById('windVectorBtn').addEventListener('click', () => {
-        state.windMode = 'vector';
-        syncInputsFromState();
-        updateUI();
-      });
-
-      document.getElementById('decelLevelBtn').addEventListener('click', () => {
-        state.decelMode = 'level';
-        setSegActive('decelLevelBtn', 'decelCdaBtn', true);
-        updateUI();
-      });
-      document.getElementById('decelCdaBtn').addEventListener('click', () => {
-        state.decelMode = 'cda';
-        setSegActive('decelLevelBtn', 'decelCdaBtn', false);
-        updateUI();
-      });
-
-      // Flap schedule table events
-      document.getElementById('flapTableBody').addEventListener('input', (e) => {
-        const idx = parseInt(e.target.dataset.flapIdx, 10);
-        const field = e.target.dataset.flapField;
-        if (isNaN(idx) || !field || !state.flaps[idx]) return;
-        if (field === 'name') {
-          state.flaps[idx].name = e.target.value;
-        } else {
-          const num = parseFloat(e.target.value);
-          if (!isNaN(num)) state.flaps[idx][field] = num;
-        }
-        updateUI();
-      });
-
-      document.getElementById('flapTableBody').addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-flap-del]');
-        if (!btn) return;
-        const idx = parseInt(btn.dataset.flapDel, 10);
-        if (!isNaN(idx) && state.flaps.length > 1) {
-          state.flaps.splice(idx, 1);
-          renderFlapTable();
-          updateUI();
-        }
-      });
-
-      document.getElementById('btnAddFlap').addEventListener('click', () => {
-        const last = state.flaps[state.flaps.length - 1] || { speed: 150, gateNm: 6 };
-        state.flaps.push({
-          name: `Flaps ${state.flaps.length + 1}`,
-          speed: Math.max(90, last.speed - 15),
-          gateNm: Math.max(2, Number((last.gateNm - 1.5).toFixed(1)))
-        });
-        renderFlapTable();
-        updateUI();
-      });
-
-      // Reset Defaults
       document.getElementById('btnResetDefaults').addEventListener('click', () => {
         state = cloneDefaults();
         try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
         syncInputsFromState();
         updateUI();
-        const status = document.getElementById('saveStatus');
-        status.textContent = 'DEFAULTS RESTORED';
-        setTimeout(() => { status.textContent = 'OFFLINE • AUTO-SAVED'; }, 1800);
+        const chip = document.getElementById('saveStatus');
+        chip.textContent = 'DEFAULTS RESTORED';
+        setTimeout(() => { chip.textContent = 'OFFLINE • AUTO-SAVED'; }, 1800);
       });
 
-      // Expose engine for verification/testing if needed
-      window.HtCalcEngine = { computeProfile, kiasToTas, machToTas, kiasToMach, machToKias, qnhToPaOffsetFt };
+      window.HtCalcFixEngine = { compute };
 
-      // Initial render
       syncInputsFromState();
       updateUI();
     })();
