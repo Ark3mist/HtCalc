@@ -828,6 +828,28 @@
 
             <div class="field">
               <div class="field-label-row">
+                <label for="descSpd">Descent Spd</label>
+                <span class="field-hint">FROM TOD</span>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="descSpd" value="280" step="5" min="180" max="350" inputmode="numeric" />
+                <span class="input-unit">KIAS</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="spdLimit">Limit &lt;10,000</label>
+                <span class="field-hint" id="spdLimitHint">0 = NONE</span>
+              </div>
+              <div class="input-wrap" id="wrapSpdLimit">
+                <input type="number" id="spdLimit" value="250" step="5" min="0" max="350" inputmode="numeric" />
+                <span class="input-unit">KIAS</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
                 <label for="cruiseWind">Cruise Wind</label>
                 <span class="field-hint" id="cruiseWindHint">CALM</span>
               </div>
@@ -1010,8 +1032,8 @@
       <div class="panel-body assumptions-body">
         <ul>
           <li><b>Descent gradient:</b> fixed 3.0° geometric (318.4 ft/NM true height, ≈3.14 NM per 1,000 ft) in still air. No aircraft type, weight, cost index or idle-thrust model.</li>
-          <li><b>Speeds:</b> 280 KIAS above 10,000 ft, 250 KIAS below, entered crossing speed at the fix, 150 KIAS for final VS. No Mach segment; TAS only affects wind scaling.</li>
-          <li><b>Decel:</b> flown level at the entered rate (kt per NM; ~10 clean idle, more with speedbrake/flap). 280→250 kt at 10,000 ft when descending through it; descent speed → crossing speed at target altitude, ending at the fix.</li>
+          <li><b>Speeds:</b> entered descent speed from TOD; below 10,000 ft the lower of descent speed and the entered speed limit (0 = no limit); entered crossing speed at the fix; 150 KIAS for final VS. No Mach segment above crossover; TAS only affects wind scaling.</li>
+          <li><b>Decel:</b> flown level at the entered rate (kt per NM; ~10 clean idle, more with speedbrake/flap). Descent speed → limit speed at 10,000 ft when descending through it and the limit is lower; then → crossing speed at target altitude, ending at the fix.</li>
           <li><b>Wind:</b> along-track component varies linearly from surface wind (at threshold) to cruise wind (at cruise level). Each leg uses its mid-altitude wind. Final VS uses surface wind.</li>
           <li><b>QNH:</b> applied to ΔH only when cruise is at or above the entered transition level (cruise read as a flight level, fix altitude on local QNH). Below TL, cruise is treated as a QNH altitude. Enter TL from ATIS/chart; it changes with location and QNH.</li>
           <li><b>Temperature:</b> surface ISA deviation assumed constant through the column; 0.4 % height change per °C. Real deviation aloft and inversions are not modelled.</li>
@@ -1053,6 +1075,8 @@
         surfWind: 0,         // + Headwind, - Tailwind (at threshold)
         qnhHpa: 1013,
         surfTemp: 15,
+        descSpd: 280,        // KIAS from TOD
+        spdLimit: 250,       // KIAS below 10,000 ft (0 = no limit)
         crossSpd: 200,       // KIAS at the fix (e.g. flap manoeuvre speed)
         decelRate: 10,       // kt per NM, level idle
         transLevel: 100      // FL (switch STD -> local QNH)
@@ -1145,6 +1169,10 @@
         const qnhHpa = Number(s.qnhHpa) || 1013;
         const surfTemp = Number.isFinite(Number(s.surfTemp)) ? Number(s.surfTemp) : 15;
         const crossSpd = Math.max(100, Math.min(350, Number(s.crossSpd) || 200));
+        const descSpd = Math.max(150, Math.min(380, Number(s.descSpd) || 280));
+        const spdLimitRaw = Number(s.spdLimit);
+        const spdLimit = Number.isFinite(spdLimitRaw) && spdLimitRaw > 0 ? Math.max(100, spdLimitRaw) : 0;
+        const vBelow10k = spdLimit > 0 ? Math.min(descSpd, spdLimit) : descSpd;
         const decelRate = Math.max(1, Number(s.decelRate) || 10);
         const tch = Math.max(0, Number(s.tch) || 0);
         const chartedAlt = Math.max(0, Number(s.chartedAlt) || 0);
@@ -1260,14 +1288,23 @@
         const has10kGate = valid && cruiseAlt > 10000 && targetAlt < 10000;
 
         // Speed on the final descent leg into the fix, and the level decel to crossing speed
-        const vDescLow = (has10kGate || cruiseAlt <= 10000 || targetAlt < 10000) ? 250 : 280;
+        const vDescLow = (cruiseAlt <= 10000 || targetAlt < 10000) ? vBelow10k : descSpd;
+        const decel10kNeeded = has10kGate && vBelow10k < descSpd;
         const preFixDecelAirNm = Math.max(0, vDescLow - crossSpd) / decelRate;
 
-        if (crossSpd > 250 && targetAlt < 10000) {
+        if (spdLimit > 0 && crossSpd > spdLimit && targetAlt < 10000) {
           warnings.push({
             level: 'amber',
-            title: 'CROSSING SPEED > 250 KT',
-            msg: `Crossing speed ${crossSpd} kt at ${targetAlt.toLocaleString()} ft exceeds 250 kt below 10,000 ft. Requires ATC approval where the limit applies.`
+            title: `CROSSING SPEED > ${spdLimit} KT`,
+            msg: `Crossing speed ${crossSpd} kt at ${targetAlt.toLocaleString()} ft exceeds the ${spdLimit} kt limit below 10,000 ft. Requires ATC approval where the limit applies.`
+          });
+        }
+
+        if (crossSpd > vDescLow) {
+          warnings.push({
+            level: 'amber',
+            title: 'CROSSING SPEED ABOVE DESCENT SPEED',
+            msg: `Crossing speed ${crossSpd} kt is above the ${vDescLow} kt arriving at ${wpt}. Acceleration is not modelled; no decel distance applied.`
           });
         }
 
@@ -1294,23 +1331,24 @@
           }
 
           if (has10kGate) {
-            // High descent: Cruise -> 10,000 ft at 280 KIAS
-            segments.push(calcDescentLeg(cruiseAlt, 10000, 280));
+            // High descent: Cruise -> 10,000 ft at descent speed
+            segments.push(calcDescentLeg(cruiseAlt, 10000, descSpd));
 
-            // 10,000 ft speed limit decel (280 -> 250 kt)
-            const tas10k = kiasToTas(265, 10000, isaDevC);
-            const gs10k = Math.max(40, tas10k - windAt(10000));
-            const decel10kAir = (280 - 250) / decelRate;
-            const decel10kDist = decel10kAir * (gs10k / tas10k);
-            pureDecelDeltaNm += decel10kAir;
-            pureWindDeltaNm += (decel10kDist - decel10kAir);
-            segments.push({ type: 'decel10k', altStart: 10000, altEnd: 10000, distNm: decel10kDist, tas: tas10k, gs: gs10k });
+            // 10,000 ft speed limit decel (descent speed -> limit), only if the limit is lower
+            if (decel10kNeeded) {
+              const tas10k = kiasToTas((descSpd + vBelow10k) / 2, 10000, isaDevC);
+              const gs10k = Math.max(40, tas10k - windAt(10000));
+              const decel10kAir = (descSpd - vBelow10k) / decelRate;
+              const decel10kDist = decel10kAir * (gs10k / tas10k);
+              pureDecelDeltaNm += decel10kAir;
+              pureWindDeltaNm += (decel10kDist - decel10kAir);
+              segments.push({ type: 'decel10k', altStart: 10000, altEnd: 10000, distNm: decel10kDist, tas: tas10k, gs: gs10k });
+            }
 
-            // Low descent: 10,000 ft -> Target Fix Alt at 250 KIAS
-            segments.push(calcDescentLeg(10000, targetAlt, 250));
+            // Low descent: 10,000 ft -> Target Fix Alt at the below-10,000 speed
+            segments.push(calcDescentLeg(10000, targetAlt, vBelow10k));
           } else {
-            const ias = cruiseAlt > 10000 ? 280 : 250;
-            segments.push(calcDescentLeg(cruiseAlt, targetAlt, ias));
+            segments.push(calcDescentLeg(cruiseAlt, targetAlt, vDescLow));
           }
 
           // Pre-Fix Decel: level at target altitude from descent speed to crossing speed
@@ -1392,6 +1430,10 @@
           crossSpd,
           decelRate,
           vDescLow,
+          descSpd,
+          spdLimit,
+          vBelow10k,
+          decel10kNeeded,
           preFixDecelAirNm,
           tch,
           chartedAlt,
@@ -1502,11 +1544,11 @@
         out.push(`<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#2d3e56" stroke-width="1.5"/>`);
         out.push(`<text x="${padL + plotW / 2}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="11" font-weight="600">DISTANCE TO THRESHOLD (NM)</text>`);
 
-        // 10,000 FT / 250 KT LIMIT Horizontal Dashed Line
-        if (r.has10kGate) {
+        // 10,000 FT speed-limit horizontal dashed line
+        if (r.has10kGate && r.spdLimit > 0) {
           const y10k = yOf(10000);
           out.push(`<line x1="${padL}" y1="${y10k.toFixed(1)}" x2="${W - padR}" y2="${y10k.toFixed(1)}" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="1.1" stroke-dasharray="5 5"/>`);
-          out.push(`<text x="${padL + 8}" y="${(y10k - 6).toFixed(1)}" fill="#38bdf8" fill-opacity="0.9" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000 FT / 250 KT LIMIT</text>`);
+          out.push(`<text x="${padL + 8}" y="${(y10k - 6).toFixed(1)}" fill="#38bdf8" fill-opacity="0.9" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000 FT / ${r.spdLimit} KT LIMIT</text>`);
         }
 
         // Transition Level (STD -> local QNH)
@@ -1556,9 +1598,9 @@
             out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>`);
 
             if (seg.type === 'decel10k') {
-              // Cyan dot + label where path crosses 10,000 ft / 250 kt
+              // Cyan dot + label where the decel to the limit speed ends
               out.push(`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4.2" fill="#38bdf8" stroke="#06090e" stroke-width="1.5"/>`);
-              out.push(`<text x="${(x2 - 8).toFixed(1)}" y="${(y2 + 15).toFixed(1)}" text-anchor="end" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000ft / 250kt</text>`);
+              out.push(`<text x="${(x2 - 8).toFixed(1)}" y="${(y2 + 15).toFixed(1)}" text-anchor="end" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="10" font-weight="700">10,000ft / ${r.vBelow10k}kt</text>`);
             }
           }
         }
@@ -1614,6 +1656,8 @@
         document.getElementById('chartedAlt').value = state.chartedAlt;
         document.getElementById('transLevel').value = state.transLevel;
         document.getElementById('crossSpd').value = state.crossSpd;
+        document.getElementById('descSpd').value = state.descSpd;
+        document.getElementById('spdLimit').value = state.spdLimit;
         document.getElementById('decelRate').value = state.decelRate;
         document.getElementById('qnhHpa').value = state.qnhHpa;
         document.getElementById('surfTemp').value = state.surfTemp;
@@ -1644,7 +1688,10 @@
         document.getElementById('transLevelHint').textContent = r.qnhApplied ? 'CRUISE = FL' : 'CRUISE = ALT';
         document.getElementById('crossSpdHint').textContent = `FROM ${r.vDescLow} KT`;
         document.getElementById('decelDistHint').textContent = r.preFixDecelAirNm > 0 ? `${r.preFixDecelAirNm.toFixed(1)} NM LEVEL` : 'NO DECEL';
-        document.getElementById('wrapCrossSpd').classList.toggle('warn', r.crossSpd > 250 && r.targetAlt < 10000);
+        document.getElementById('wrapCrossSpd').classList.toggle('warn', (r.spdLimit > 0 && r.crossSpd > r.spdLimit && r.targetAlt < 10000) || r.crossSpd > r.vDescLow);
+        document.getElementById('spdLimitHint').textContent = r.spdLimit > 0
+          ? (r.decel10kNeeded ? `${((r.descSpd - r.vBelow10k) / r.decelRate).toFixed(1)} NM DECEL` : 'NO DECEL')
+          : 'NO LIMIT';
         document.getElementById('qnhTagHint').textContent = r.qnhHpa === 1013 ? 'STD' : (r.qnhHpa < 1013 ? 'LOW' : 'HIGH');
         document.getElementById('isaDevHint').textContent = `ISA ${r.isaDevC >= 0 ? '+' : '−'}${Math.abs(r.isaDevC).toFixed(0)}°C`;
 
@@ -1731,7 +1778,7 @@
         updateUI();
       });
 
-      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'crossSpd', 'decelRate', 'transLevel'].forEach(id => {
+      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'descSpd', 'spdLimit', 'crossSpd', 'decelRate', 'transLevel'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           const val = parseFloat(el.value);
