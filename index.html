@@ -389,35 +389,6 @@
     }
 
     /* Anchor Target Banner inside Input Panel */
-    .anchor-computed-bar {
-      margin-top: 12px;
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      background: var(--efis-green-dim);
-      border: 1px solid rgba(34, 197, 94, 0.35);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .anchor-computed-label {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #bbf7d0;
-    }
-
-    .anchor-computed-val {
-      font-family: var(--font-mono);
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--efis-green-bright);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Environment Telemetry Strip */
     .env-strip {
       margin-top: 12px;
       padding: 10px 12px;
@@ -701,6 +672,35 @@
       .im-stat-v { font-size: 15px; }
       .im-card .hero-main { font-size: 34px; }
     }
+    /* Compact input column */
+    .inputs-column .panel-header { padding: 8px 14px; }
+    .inputs-column .panel-body { padding: 10px 14px 12px; }
+    .inputs-column .field-grid { gap: 8px 10px; }
+    .inputs-column .field { gap: 3px; }
+    .inputs-column .field label { font-size: 12px; }
+    .inputs-column .field-hint { font-size: 10px; }
+    .inputs-column .input-wrap { min-height: 38px; }
+    .inputs-column .input-wrap input { font-size: 15px; padding-top: 0; padding-bottom: 0; }
+    .inputs-column .input-unit { padding: 0 8px; font-size: 10px; }
+    .inputs-column .seg-toggle button { padding-top: 8px; padding-bottom: 8px; }
+    .inputs-column .env-strip { margin-top: 10px; padding: 7px 10px; }
+    .inputs-column .wpt-input { font-size: 16px; }
+    .field-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 480px) {
+      .inputs-column .field-grid { grid-template-columns: 1fr 1fr; }
+      .field-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .inputs-column .field label { font-size: 11.5px; }
+      .inputs-column .field-hint { font-size: 9.5px; }
+    }
+
+    /* FMC CDU-style output */
+    .cdu { margin-top: 10px; padding: 9px 12px 10px; background: #000; border: 1px solid #2d3e56; border-radius: var(--radius-sm); font-family: var(--font-mono); }
+    .cdu-row { display: flex; justify-content: space-between; gap: 10px; }
+    .cdu-k { font-size: 10.5px; color: #cbd5e1; letter-spacing: 0.06em; }
+    .cdu-v { font-size: 19px; font-weight: 700; color: #f8fafc; margin-top: 1px; letter-spacing: 0.02em; }
+    .cdu-v .cdu-pending { color: #64748b; }
+    .cdu-sub { font-size: 11px; color: #94a3b8; }
+    .cdu-calc { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #2d3e56; font-size: 10.5px; color: var(--efis-cyan); line-height: 1.45; }
   </style>
 </head>
 <body>
@@ -823,11 +823,6 @@
               </div>
             </div>
           </div>
-
-          <div class="anchor-computed-bar">
-            <span class="anchor-computed-label" id="anchorComputedLabel">TARGET CROSSING AT ADMUS</span>
-            <span class="anchor-computed-val" id="anchorComputedVal">4,776 FT</span>
-          </div>
         </div>
       </div>
 
@@ -839,14 +834,25 @@
         </div>
         <div class="panel-body">
           <div class="field-grid">
-            <div class="field span-2">
+            <div class="field">
               <div class="field-label-row">
-                <label for="cruiseAlt">Current Altitude / Cruise Level</label>
+                <label for="cruiseAlt">Cruise Alt</label>
                 <span class="field-hint" id="altToLoseHint">ΔH 30,224 FT</span>
               </div>
               <div class="input-wrap" id="wrapCruiseAlt">
                 <input type="number" id="cruiseAlt" value="35000" step="500" min="0" max="60000" inputmode="numeric" />
                 <span class="input-unit">FT</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="surfTemp">Afld Temp</label>
+                <span class="field-hint" id="isaDevHint">ISA +0°C</span>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="surfTemp" value="15" step="1" min="-65" max="60" inputmode="numeric" />
+                <span class="input-unit">°C</span>
               </div>
             </div>
 
@@ -916,16 +922,6 @@
               </div>
             </div>
 
-            <div class="field span-2">
-              <div class="field-label-row">
-                <label for="surfTemp">Surface Temp</label>
-                <span class="field-hint" id="isaDevHint">ISA +0°C</span>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="surfTemp" value="15" step="1" min="-65" max="60" inputmode="numeric" />
-                <span class="input-unit">°C</span>
-              </div>
-            </div>
 
           </div>
 
@@ -935,13 +931,62 @@
               <span class="env-stat-val cyan" id="statQnhAdj">0 ft</span>
             </div>
             <div class="env-stat">
-              <span class="env-stat-label">Temp Alt Factor</span>
+              <span class="env-stat-label">DES Temp Factor</span>
               <span class="env-stat-val" id="statTempFactor">1.000 (0%)</span>
             </div>
             <div class="env-stat">
               <span class="env-stat-label">Final 3° VS</span>
               <span class="env-stat-val" id="statFinalVs">−780 fpm</span>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FMC DES FORECASTS helper -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title"><span class="dot"></span>FMC DES Forecasts</h2>
+          <span class="field-hint" id="fcSourceHint">ENTER CRZ SAT</span>
+        </div>
+        <div class="panel-body">
+          <div class="field-grid three">
+            <div class="field">
+              <div class="field-label-row">
+                <label for="cruiseSat">Crz SAT</label>
+                <span class="field-hint" id="cruiseSatHint">ISA −54</span>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="cruiseSat" placeholder="PROG" step="1" min="-90" max="40" inputmode="numeric" />
+                <span class="input-unit">°C</span>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-label-row">
+                <label for="midFl">Mid Lvl</label>
+                <span class="field-hint">OPT</span>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="midFl" placeholder="100" step="10" min="10" max="450" inputmode="numeric" />
+                <span class="input-unit">FL</span>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-label-row">
+                <label for="midTemp">Mid Temp</label>
+                <span class="field-hint" id="midTempHint">OPT</span>
+              </div>
+              <div class="input-wrap">
+                <input type="number" id="midTemp" placeholder="—" step="1" min="-90" max="50" inputmode="numeric" />
+                <span class="input-unit">°C</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="cdu" aria-label="FMC DES FORECASTS entries">
+            <div class="cdu-row cdu-k"><span>TRANS LVL</span><span>ISA DEV/QNH</span></div>
+            <div class="cdu-row cdu-v"><span id="cduTl">FL100</span><span id="cduDevQnh">+0°C/1013</span></div>
+            <div class="cdu-row cdu-sub"><span></span><span id="cduQnhIn">29.91 IN</span></div>
+            <div class="cdu-calc" id="cduCalc">Enter cruise SAT from PROGRESS page</div>
           </div>
         </div>
       </div>
@@ -1066,7 +1111,7 @@
           <li><b>Decel:</b> flown level at the entered rate (kt per NM; ~10 clean idle, more with speedbrake/flap). Descent speed → limit speed at 10,000 ft when descending through it and the limit is lower; then → crossing speed at target altitude, ending at the fix.</li>
           <li><b>Wind:</b> along-track component varies linearly from surface wind (at threshold) to cruise wind (at cruise level). Each leg uses its mid-altitude wind. Final VS uses surface wind.</li>
           <li><b>QNH:</b> applied to ΔH only when cruise is at or above the entered transition level (cruise read as a flight level, fix altitude on local QNH). Below TL, cruise is treated as a QNH altitude. Enter TL from ATIS/chart; it changes with location and QNH.</li>
-          <li><b>Temperature:</b> surface ISA deviation assumed constant through the column; 0.4 % height change per °C. Real deviation aloft and inversions are not modelled.</li>
+          <li><b>Temperature:</b> descent uses the FMC DES FORECASTS ISA DEV (rounded average of cruise SAT, optional mid level and airfield deviations; linear between points). Without a cruise SAT it falls back to the airfield deviation for the whole column. 0.4 % height change per °C. Airfield temperature alone sets the target-altitude correction and final V/S.</li>
           <li><b>Target altitude:</b> indicated altitude that puts the aircraft on a 3° glide path (318.4 ft/NM × distance + TCH, temperature-corrected). Never lower than the charted altitude (cold-corrected when below ISA). Earth curvature and GS antenna offset not modelled.</li>
           <li><b>Authority:</b> advisory only. Published procedure altitudes, ATC clearances and FMS/VNAV take precedence.</li>
         </ul>
@@ -1110,6 +1155,9 @@
         crossSpd: 200,       // KIAS at the fix (e.g. flap manoeuvre speed)
         decelRate: 10,       // kt per NM, level idle
         transLevel: 100,     // FL (switch STD -> local QNH)
+        cruiseSat: null,     // °C at cruise (PROGRESS page); null = not entered
+        midFl: null,         // optional mid-descent level (FL)
+        midTemp: null,       // optional temperature at mid level (°C)
         imRwyDist: 55,       // Immediate calc: NM to runway (FMC distance to RWY)
         imGs: 300,           // Immediate calc: ground speed (kt)
         imAlt: '150'         // Immediate calc: altitude entry; ≤3 digits = hundreds of ft (FL)
@@ -1235,6 +1283,24 @@
         const isaDevC = surfTemp - isaSurfC;
         const tempFactor = Math.max(0.70, Math.min(1.30, 1 + 0.004 * isaDevC));
 
+        // FMC DES FORECASTS: average descent ISA deviation from cruise SAT,
+        // optional mid-level temperature, and airfield temperature.
+        const isaC = (altFt) => isaTempK(altFt) - 273.15;
+        const numOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
+        const cruiseSat = numOrNull(s.cruiseSat);
+        const midFl = numOrNull(s.midFl);
+        const midTemp = numOrNull(s.midTemp);
+        const todDev = cruiseSat === null ? null : cruiseSat - isaC(cruiseAlt);
+        const midDev = (midFl === null || midTemp === null) ? null : midTemp - isaC(midFl * 100);
+        const fcPoints = [todDev, midDev, isaDevC].filter(v => v !== null);
+        const fcAvgDev = fcPoints.reduce((a, b) => a + b, 0) / fcPoints.length;
+        const fmcIsaDev = Math.round(fcAvgDev);
+        // Without a cruise SAT the descent uses the airfield deviation (previous behaviour);
+        // with it, the same rounded value the pilot enters in the FMC.
+        const descIsaDev = todDev === null ? isaDevC : fmcIsaDev;
+        const descTempFactor = Math.max(0.70, Math.min(1.30, 1 + 0.004 * descIsaDev));
+        const qnhInHg = qnhHpa / 33.8639;
+
         // 2. Anchor Crossing Altitude at Waypoint
         //    exact: true height on a 3° path = d × 318.4 + TCH, converted to indicated
         //           altitude (indicated height = true height / tempFactor).
@@ -1321,7 +1387,7 @@
         // 4. Backward Descent Calculation from Target Fix
         const rawBaroDeltaH = cruiseAlt - targetAlt;
         const qnhCorrectedDeltaH = rawBaroDeltaH + qnhHeightAdjFt;
-        const trueDeltaH = Math.max(0, qnhCorrectedDeltaH * tempFactor);
+        const trueDeltaH = Math.max(0, qnhCorrectedDeltaH * descTempFactor);
 
         const valid = cruiseAlt > targetAlt;
         const has10kGate = valid && cruiseAlt > 10000 && targetAlt < 10000;
@@ -1359,9 +1425,9 @@
           function calcDescentLeg(altTop, altBot, iasKt) {
             const dH_baro = altTop - altBot;
             const frac = rawBaroDeltaH > 0 ? dH_baro / rawBaroDeltaH : 0;
-            const dH_true = Math.max(0, (dH_baro + qnhHeightAdjFt * frac) * tempFactor);
+            const dH_true = Math.max(0, (dH_baro + qnhHeightAdjFt * frac) * descTempFactor);
             const midAlt = (altTop + altBot) * 0.5;
-            const tas = kiasToTas(iasKt, midAlt, isaDevC);
+            const tas = kiasToTas(iasKt, midAlt, descIsaDev);
             const gs = Math.max(40, tas - windAt(midAlt));
             const stillAirNm = dH_true / (FT_PER_NM * TAN_3_DEG);
             const distNm = stillAirNm * (gs / tas);
@@ -1375,7 +1441,7 @@
 
             // 10,000 ft speed limit decel (descent speed -> limit), only if the limit is lower
             if (decel10kNeeded) {
-              const tas10k = kiasToTas((descSpd + vBelow10k) / 2, 10000, isaDevC);
+              const tas10k = kiasToTas((descSpd + vBelow10k) / 2, 10000, descIsaDev);
               const gs10k = Math.max(40, tas10k - windAt(10000));
               const decel10kAir = (descSpd - vBelow10k) / decelRate;
               const decel10kDist = decel10kAir * (gs10k / tas10k);
@@ -1392,7 +1458,7 @@
 
           // Pre-Fix Decel: level at target altitude from descent speed to crossing speed
           if (preFixDecelAirNm > 0) {
-            const tasFix = kiasToTas((vDescLow + crossSpd) / 2, targetAlt, isaDevC);
+            const tasFix = kiasToTas((vDescLow + crossSpd) / 2, targetAlt, descIsaDev);
             const gsFix = Math.max(40, tasFix - windAt(targetAlt));
             const bufDist = preFixDecelAirNm * (gsFix / tasFix);
             pureDecelDeltaNm += preFixDecelAirNm;
@@ -1488,6 +1554,14 @@
           qnhHeightAdjFt,
           isaDevC,
           tempFactor,
+          todDev,
+          midDev,
+          midFl,
+          fcAvgDev,
+          fmcIsaDev,
+          descIsaDev,
+          descTempFactor,
+          qnhInHg,
           rawBaroDeltaH,
           trueDeltaH,
           has10kGate,
@@ -1780,6 +1854,9 @@
         document.getElementById('crossSpd').value = state.crossSpd;
         document.getElementById('descSpd').value = state.descSpd;
         document.getElementById('imRwyDist').value = state.imRwyDist;
+        ['cruiseSat', 'midFl', 'midTemp'].forEach(id => {
+          document.getElementById(id).value = state[id] === null || state[id] === undefined ? '' : state[id];
+        });
         document.getElementById('imGs').value = state.imGs;
         document.getElementById('imAlt').value = state.imAlt;
         document.getElementById('spdLimit').value = state.spdLimit;
@@ -1797,8 +1874,6 @@
 
         // Input panel hints & live target altitude
         document.getElementById('anchorRateHint').textContent = state.anchorMode === 'exact' ? '318.4 FT/NM' : '300.0 FT/NM';
-        document.getElementById('anchorComputedLabel').textContent = `TARGET CROSSING AT ${r.wpt}`;
-        document.getElementById('anchorComputedVal').textContent = `${r.targetAlt.toLocaleString()} FT`;
 
         document.getElementById('cruiseFlHint').textContent = r.cruiseAlt >= 10000
           ? `FL${Math.round(r.cruiseAlt / 100)}`
@@ -1825,9 +1900,28 @@
         qnhEl.textContent = `${r.qnhHeightAdjFt >= 0 ? '+' : '−'}${Math.abs(Math.round(r.qnhHeightAdjFt))} ft`;
         qnhEl.className = 'env-stat-val ' + (Math.abs(r.qnhHeightAdjFt) > 300 ? 'amber' : 'cyan');
 
-        const tempPct = (r.tempFactor - 1) * 100;
+        const tempPct = (r.descTempFactor - 1) * 100;
         const tempEl = document.getElementById('statTempFactor');
-        tempEl.textContent = `${r.tempFactor.toFixed(3)} (${tempPct >= 0 ? '+' : ''}${tempPct.toFixed(1)}%)`;
+        tempEl.textContent = `${r.descTempFactor.toFixed(3)} (${tempPct >= 0 ? '+' : ''}${tempPct.toFixed(1)}%)`;
+
+        // FMC DES FORECASTS helper
+        const sgn = (v, d = 0) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}`;
+        const isaAt = (ft) => (ft <= 36089.24 ? 15 - 0.0019812 * ft : -56.5);
+        document.getElementById('cruiseSatHint').textContent = `ISA ${sgn(isaAt(r.cruiseAlt))}`;
+        document.getElementById('midTempHint').textContent = r.midFl !== null ? `ISA ${sgn(isaAt(r.midFl * 100))}` : 'OPT';
+        document.getElementById('cduTl').textContent = `FL${String(Math.round(state.transLevel)).padStart(3, '0')}`;
+        const qnhTxt = `${Math.round(r.qnhHpa)}`;
+        const devTxt = r.todDev === null ? '<span class="cdu-pending">---</span>' : `${sgn(r.fmcIsaDev)}°C`;
+        document.getElementById('cduDevQnh').innerHTML = `${devTxt}/${qnhTxt}`;
+        document.getElementById('cduQnhIn').textContent = `${r.qnhInHg.toFixed(2)} IN`;
+        const parts = [];
+        if (r.todDev !== null) parts.push(`TOD ${sgn(r.todDev, 1)}`);
+        if (r.midDev !== null) parts.push(`FL${String(r.midFl).padStart(3, '0')} ${sgn(r.midDev, 1)}`);
+        parts.push(`AFLD ${sgn(r.isaDevC, 1)}`);
+        document.getElementById('cduCalc').textContent = r.todDev === null
+          ? `Enter cruise SAT (PROGRESS page). TOD now uses AFLD ${sgn(r.isaDevC, 1)}°C.`
+          : `${parts.join(' • ')} → AVG ${sgn(r.fcAvgDev, 1)}°C (TOD uses ${sgn(r.fmcIsaDev)})`;
+        document.getElementById('fcSourceHint').textContent = r.todDev === null ? 'ENTER CRZ SAT' : (r.midDev !== null ? '3-POINT AVG' : '2-POINT AVG');
         tempEl.className = 'env-stat-val ' + (r.isaDevC <= -15 ? 'amber' : '');
 
         document.getElementById('statFinalVs').textContent = `−${Math.round(r.finalVsFpm)} fpm`;
@@ -1918,6 +2012,18 @@
       // =========================================================================
       // EVENT LISTENERS (Live Recalculation on Every Change)
       // =========================================================================
+      // Optional inputs: blank = not entered
+      ['cruiseSat', 'midFl', 'midTemp'].forEach(id => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          const raw = e.target.value.trim();
+          const val = parseFloat(raw);
+          if (raw === '') state[id] = null;
+          else if (!isNaN(val)) state[id] = val;
+          else return;
+          updateUI();
+        });
+      });
+
       document.getElementById('imAlt').addEventListener('input', (e) => {
         state.imAlt = e.target.value;
         updateUI();
