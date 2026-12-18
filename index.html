@@ -869,12 +869,12 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="decelRate">Decel Rate</label>
+                <label for="decelPathDeg">Decel Path</label>
                 <span class="field-hint" id="decelDistHint">—</span>
               </div>
               <div class="input-wrap">
-                <input type="number" id="decelRate" value="10" step="1" min="3" max="30" inputmode="numeric" />
-                <span class="input-unit">KT/NM</span>
+                <input type="number" id="decelPathDeg" value="1.5" step="0.1" min="0.5" max="2.5" inputmode="decimal" />
+                <span class="input-unit">DEG</span>
               </div>
             </div>
           </div>
@@ -1163,7 +1163,7 @@
         <ul>
           <li><b>Descent gradient:</b> fixed 3.0° geometric (318.4 ft/NM true height, ≈3.14 NM per 1,000 ft) in still air. No aircraft type, weight, cost index or idle-thrust model.</li>
           <li><b>Speeds:</b> entered descent speed from TOD; below 10,000 ft the lower of descent speed and the entered speed limit (0 = no limit); entered crossing speed at the fix; 150 KIAS for final VS. No Mach segment above crossover; TAS only affects wind scaling.</li>
-          <li><b>Decel:</b> flown level at the entered rate (kt per NM; ~10 clean idle, more with speedbrake/flap). Descent speed → limit speed at 10,000 ft when descending through it and the limit is lower; then → crossing speed at target altitude, ending at the fix.</li>
+          <li><b>Continuous descent:</b> no level segments. Every speed reduction is flown while descending on the entered decel path angle. Energy model: idle dissipates 318.4 ft of energy height per NM (the 3° path); a slowdown releases (TAS₁² − TAS₂²)/2g of kinetic energy, which adds ΔE ÷ 318.4 NM to the descent. The decel path angle changes where the slowdown sits, not the total TOD distance. Descent speed → limit speed is completed by 10,000 ft; then → crossing speed, completed at the fix. Speedbrake and drag devices are not modelled.</li>
           <li><b>Wind:</b> along-track component varies linearly from surface wind (at threshold) to cruise wind (at cruise level). Each leg uses its mid-altitude wind. Final VS uses surface wind.</li>
           <li><b>QNH:</b> applied to ΔH only when cruise is at or above the entered transition level (cruise read as a flight level, fix altitude on local QNH). Below TL, cruise is treated as a QNH altitude. Enter TL from ATIS/chart; it changes with location and QNH.</li>
           <li><b>Temperature:</b> descent uses the FMC DES FORECASTS ISA DEV (rounded average of cruise SAT, optional mid level and airfield deviations; linear between points). Without a cruise SAT it falls back to the airfield deviation for the whole column. 0.4 % height change per °C. Airfield temperature alone sets the target-altitude correction and final V/S.</li>
@@ -1208,7 +1208,7 @@
         descSpd: 280,        // KIAS from TOD
         spdLimit: 250,       // KIAS below 10,000 ft (0 = no limit)
         crossSpd: 200,       // KIAS at the fix (e.g. flap manoeuvre speed)
-        decelRate: 10,       // kt per NM, level idle
+        decelPathDeg: 1.5,   // flight-path angle while decelerating (continuous descent)
         transLevel: 100,     // FL (switch STD -> local QNH)
         cruiseSat: null,     // °C at cruise (PROGRESS page); null = not entered
         midFl: null,         // optional mid-descent level (FL)
@@ -1236,6 +1236,7 @@
             }
             delete merged.transAlt;
             delete merged.decelBuffer;
+            delete merged.decelRate;
             delete merged.anchorMode;
             if (merged.theme !== 'light' && merged.theme !== 'dark') merged.theme = 'dark';
             // Migrate immediate-calc distance to waypoint -> distance to runway
@@ -1318,7 +1319,7 @@
         const spdLimitRaw = Number(s.spdLimit);
         const spdLimit = Number.isFinite(spdLimitRaw) && spdLimitRaw > 0 ? Math.max(100, spdLimitRaw) : 0;
         const vBelow10k = spdLimit > 0 ? Math.min(descSpd, spdLimit) : descSpd;
-        const decelRate = Math.max(1, Number(s.decelRate) || 10);
+        const decelPathDeg = Math.max(0.5, Math.min(2.5, Number(s.decelPathDeg) || 1.5));
         const tch = Math.max(0, Number(s.tch) || 0);
         const chartedAlt = Math.max(0, Number(s.chartedAlt) || 0);
         const transLevel = Math.max(1, Number(s.transLevel) || 100);
@@ -1447,10 +1448,9 @@
         const valid = cruiseAlt > targetAlt;
         const has10kGate = valid && cruiseAlt > 10000 && targetAlt < 10000;
 
-        // Speed on the final descent leg into the fix, and the level decel to crossing speed
+        // Speed on the final descent leg into the fix
         const vDescLow = (cruiseAlt <= 10000 || targetAlt < 10000) ? vBelow10k : descSpd;
         const decel10kNeeded = has10kGate && vBelow10k < descSpd;
-        const preFixDecelAirNm = Math.max(0, vDescLow - crossSpd) / decelRate;
 
         if (spdLimit > 0 && crossSpd > spdLimit && targetAlt < 10000) {
           warnings.push({
@@ -1475,51 +1475,89 @@
         // Profile segments for VSD plotting (stored in chronological TOD -> Fix order)
         const segments = [];
 
+        // CONTINUOUS DESCENT (no level segments), energy based:
+        //  - Idle energy loss = a 3° air-mass path: 318.4 ft of total-energy height per NM.
+        //  - A deceleration releases kinetic energy  ΔE = (TAS1² − TAS2²) / 2g  (as height).
+        //  - While decelerating, the aircraft keeps descending on the shallower decel path G;
+        //    the remaining (318.4 − G) ft/NM absorbs the kinetic energy.
+        //    → decel length = ΔE / (318.4 − G); height lost in it = G × length.
+        //  - Total still-air distance = (true ΔH + ΣΔE) / 318.4, whatever G is; G only shapes the path.
+        const ENERGY_FT_PER_NM = FT_PER_NM * TAN_3_DEG;
+        const decelGradFtNm = FT_PER_NM * Math.tan(decelPathDeg * Math.PI / 180);
+        const KT_TO_FPS = 1.6878099;
+        const G_FPS2 = 32.174049;
+        // baro-ft -> true-ft ratio for the whole descent (QNH and temperature)
+        const kTrue = rawBaroDeltaH > 0 ? trueDeltaH / rawBaroDeltaH : 1;
+        let decel10kAirNm = 0;
+        let preFixDecelAirNm = 0;
+
         if (valid) {
-          // Helper to build a 3° air-mass descent leg
-          function calcDescentLeg(altTop, altBot, iasKt) {
-            const dH_baro = altTop - altBot;
-            const frac = rawBaroDeltaH > 0 ? dH_baro / rawBaroDeltaH : 0;
-            const dH_true = Math.max(0, (dH_baro + qnhHeightAdjFt * frac) * descTempFactor);
+          function keHeightFt(iasHi, iasLo, altFt) {
+            const v1 = kiasToTas(iasHi, altFt, descIsaDev) * KT_TO_FPS;
+            const v2 = kiasToTas(iasLo, altFt, descIsaDev) * KT_TO_FPS;
+            return Math.max(0, (v1 * v1 - v2 * v2) / (2 * G_FPS2));
+          }
+
+          // Constant-speed 3° leg between two baro altitudes
+          function descentLeg(altTop, altBot, iasKt) {
+            const dH_true = Math.max(0, (altTop - altBot) * kTrue);
             const midAlt = (altTop + altBot) * 0.5;
             const tas = kiasToTas(iasKt, midAlt, descIsaDev);
             const gs = Math.max(40, tas - windAt(midAlt));
-            const stillAirNm = dH_true / (FT_PER_NM * TAN_3_DEG);
+            const stillAirNm = dH_true / ENERGY_FT_PER_NM;
             const distNm = stillAirNm * (gs / tas);
             pureWindDeltaNm += (distNm - stillAirNm);
-            return { type: 'descent', altStart: altTop, altEnd: altBot, distNm, tas, gs };
+            return { type: 'descent', altStart: altTop, altEnd: altBot, distNm, tas, gs, ias: iasKt };
+          }
+
+          // Decelerating leg that ENDS at altBot; returns the leg and its start altitude.
+          // altCeil caps how high the leg may start (e.g. cruise level or 10,000 ft gate).
+          function decelLeg(type, iasHi, iasLo, altBot, altCeil) {
+            const keFt = keHeightFt(iasHi, iasLo, altBot);
+            const nominalAirNm = keFt / Math.max(1, ENERGY_FT_PER_NM - decelGradFtNm);
+            const altTop = Math.min(altCeil, altBot + (decelGradFtNm * nominalAirNm) / kTrue);
+            // Energy balance over the leg actually available (handles a capped start altitude):
+            // potential (true height) + kinetic energy dissipated at 318.4 ft per NM.
+            const airNm = ((altTop - altBot) * kTrue + keFt) / ENERGY_FT_PER_NM;
+            const midAlt = (altTop + altBot) * 0.5;
+            const tas = kiasToTas((iasHi + iasLo) / 2, midAlt, descIsaDev);
+            const gs = Math.max(40, tas - windAt(midAlt));
+            const distNm = airNm * (gs / tas);
+            pureDecelDeltaNm += keFt / ENERGY_FT_PER_NM;
+            pureWindDeltaNm += (distNm - airNm);
+            return { leg: { type, altStart: altTop, altEnd: altBot, distNm, tas, gs, keFt, airNm }, altTop };
+          }
+
+          // Build backwards from the fix, then reverse into TOD -> fix order.
+          const back = [];
+          let floorAlt = targetAlt;          // bottom of the next leg up
+
+          // Pre-fix decel: arrive at the fix at crossing speed
+          const preFixCeil = has10kGate ? 10000 : cruiseAlt;
+          if (crossSpd < vDescLow) {
+            const d = decelLeg('decelFix', vDescLow, crossSpd, targetAlt, preFixCeil);
+            back.push(d.leg);
+            preFixDecelAirNm = d.leg.airNm;
+            floorAlt = d.altTop;
           }
 
           if (has10kGate) {
-            // High descent: Cruise -> 10,000 ft at descent speed
-            segments.push(calcDescentLeg(cruiseAlt, 10000, descSpd));
-
-            // 10,000 ft speed limit decel (descent speed -> limit), only if the limit is lower
+            // Constant-speed leg below 10,000 ft
+            if (floorAlt < 10000) back.push(descentLeg(10000, floorAlt, vBelow10k));
+            floorAlt = Math.max(floorAlt, 10000);
+            // Decel to the speed limit, completed by 10,000 ft
             if (decel10kNeeded) {
-              const tas10k = kiasToTas((descSpd + vBelow10k) / 2, 10000, descIsaDev);
-              const gs10k = Math.max(40, tas10k - windAt(10000));
-              const decel10kAir = (descSpd - vBelow10k) / decelRate;
-              const decel10kDist = decel10kAir * (gs10k / tas10k);
-              pureDecelDeltaNm += decel10kAir;
-              pureWindDeltaNm += (decel10kDist - decel10kAir);
-              segments.push({ type: 'decel10k', altStart: 10000, altEnd: 10000, distNm: decel10kDist, tas: tas10k, gs: gs10k });
+              const d = decelLeg('decel10k', descSpd, vBelow10k, floorAlt, cruiseAlt);
+              back.push(d.leg);
+              decel10kAirNm = d.leg.airNm;
+              floorAlt = d.altTop;
             }
-
-            // Low descent: 10,000 ft -> Target Fix Alt at the below-10,000 speed
-            segments.push(calcDescentLeg(10000, targetAlt, vBelow10k));
-          } else {
-            segments.push(calcDescentLeg(cruiseAlt, targetAlt, vDescLow));
           }
 
-          // Pre-Fix Decel: level at target altitude from descent speed to crossing speed
-          if (preFixDecelAirNm > 0) {
-            const tasFix = kiasToTas((vDescLow + crossSpd) / 2, targetAlt, descIsaDev);
-            const gsFix = Math.max(40, tasFix - windAt(targetAlt));
-            const bufDist = preFixDecelAirNm * (gsFix / tasFix);
-            pureDecelDeltaNm += preFixDecelAirNm;
-            pureWindDeltaNm += (bufDist - preFixDecelAirNm);
-            segments.push({ type: 'decelFix', altStart: targetAlt, altEnd: targetAlt, distNm: bufDist, tas: tasFix, gs: gsFix });
-          }
+          // Top leg from cruise down to the first decel / speed change
+          if (cruiseAlt > floorAlt) back.push(descentLeg(cruiseAlt, floorAlt, has10kGate ? descSpd : vDescLow));
+
+          segments.push(...back.reverse());
 
           for (const seg of segments) {
             todBeforeFixNm += seg.distNm;
@@ -1588,7 +1626,8 @@
           transLevel,
           transLevelFt,
           crossSpd,
-          decelRate,
+          decelPathDeg,
+          decel10kAirNm,
           vDescLow,
           descSpd,
           spdLimit,
@@ -1957,7 +1996,7 @@
         document.getElementById('imGs').value = state.imGs;
         document.getElementById('imAlt').value = state.imAlt;
         document.getElementById('spdLimit').value = state.spdLimit;
-        document.getElementById('decelRate').value = state.decelRate;
+        document.getElementById('decelPathDeg').value = state.decelPathDeg;
         document.getElementById('qnhHpa').value = state.qnhHpa;
         document.getElementById('surfTemp').value = state.surfTemp;
         applyTheme();
@@ -1982,10 +2021,10 @@
         document.getElementById('surfWindHint').textContent = windTxt(r.surfWind);
         document.getElementById('transLevelHint').textContent = r.qnhApplied ? 'CRUISE = FL' : 'CRUISE = ALT';
         document.getElementById('crossSpdHint').textContent = `FROM ${r.vDescLow} KT`;
-        document.getElementById('decelDistHint').textContent = r.preFixDecelAirNm > 0 ? `${r.preFixDecelAirNm.toFixed(1)} NM LEVEL` : 'NO DECEL';
+        document.getElementById('decelDistHint').textContent = r.preFixDecelAirNm > 0 ? `${r.preFixDecelAirNm.toFixed(1)} NM IN DES` : 'NO DECEL';
         document.getElementById('wrapCrossSpd').classList.toggle('warn', (r.spdLimit > 0 && r.crossSpd > r.spdLimit && r.targetAlt < 10000) || r.crossSpd > r.vDescLow);
         document.getElementById('spdLimitHint').textContent = r.spdLimit > 0
-          ? (r.decel10kNeeded ? `${((r.descSpd - r.vBelow10k) / r.decelRate).toFixed(1)} NM DECEL` : 'NO DECEL')
+          ? (r.decel10kNeeded ? `${r.decel10kAirNm.toFixed(1)} NM IN DES` : 'NO DECEL')
           : 'NO LIMIT';
         document.getElementById('qnhTagHint').textContent = r.qnhHpa === 1013 ? 'STD' : (r.qnhHpa < 1013 ? 'LOW' : 'HIGH');
         document.getElementById('isaDevHint').textContent = `ISA ${r.isaDevC >= 0 ? '+' : '−'}${Math.abs(r.isaDevC).toFixed(0)}°C`;
@@ -2125,7 +2164,7 @@
         updateUI();
       });
 
-      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'imRwyDist', 'imGs', 'descSpd', 'spdLimit', 'crossSpd', 'decelRate', 'transLevel'].forEach(id => {
+      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'imRwyDist', 'imGs', 'descSpd', 'spdLimit', 'crossSpd', 'decelPathDeg', 'transLevel'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           const val = parseFloat(el.value);
