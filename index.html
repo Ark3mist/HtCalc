@@ -22,6 +22,7 @@
       --text-muted: #64748b;
 
       --efis-cyan: #38bdf8;
+      --efis-magenta: #e879f9;
       --efis-cyan-dim: rgba(56, 189, 248, 0.14);
       --efis-green: #22c55e;
       --efis-green-bright: #4ade80;
@@ -557,6 +558,7 @@
     }
 
     .hero-main.cyan { color: var(--efis-cyan); }
+    .hero-main.green { color: var(--efis-green-bright); }
     .hero-main.amber { color: var(--efis-amber-bright); }
     .hero-main.red { color: var(--efis-red-bright); }
 
@@ -676,6 +678,15 @@
     .assumptions-body ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #94a3b8; }
     .assumptions-body li { margin-bottom: 6px; }
     .assumptions-body b { color: #cbd5e1; }
+    .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .mini-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .mini-field > span:first-child { font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .input-wrap.mini { min-height: 34px; }
+    .input-wrap.mini input { font-size: 14px; padding: 0 6px; }
+    .input-wrap.mini .input-unit { padding: 0 5px; font-size: 9px; }
+    .input-wrap.mini input { -moz-appearance: textfield; appearance: textfield; }
+    .input-wrap.mini input::-webkit-inner-spin-button,
+    .input-wrap.mini input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   </style>
 </head>
 <body>
@@ -980,22 +991,40 @@
           </div>
         </div>
 
-        <!-- Card 3: 3:1 Rule Quick Check -->
+        <!-- Card 3: Immediate Δ-Height -->
         <div class="hero-card">
           <div class="hero-label">
-            <span>3:1 RULE QUICK CHECK</span>
-            <span style="font-family: var(--font-mono); color: var(--efis-amber-bright);">DELTA</span>
+            <span>IMMEDIATE Δ HEIGHT</span>
+            <span style="font-family: var(--font-mono); color: var(--efis-magenta);" id="imBadge">TO ADMUS</span>
+          </div>
+          <div class="mini-grid">
+            <label class="mini-field"><span>DIST TO WPT</span>
+              <span class="input-wrap mini"><input type="number" id="imDist" value="40" step="1" min="0.1" max="300" inputmode="decimal" /><span class="input-unit">NM</span></span>
+            </label>
+            <label class="mini-field"><span>GROUND SPD</span>
+              <span class="input-wrap mini"><input type="number" id="imGs" value="300" step="5" min="60" max="700" inputmode="numeric" /><span class="input-unit">KT</span></span>
+            </label>
+            <label class="mini-field"><span>ALTITUDE</span>
+              <span class="input-wrap mini"><input type="number" id="imAlt" value="15000" step="100" min="0" max="60000" inputmode="numeric" /><span class="input-unit">FT</span></span>
+            </label>
           </div>
           <div>
-            <div class="hero-main amber" id="heroDeltaNm">+0.0<span class="hero-unit">NM</span></div>
-            <div class="hero-caption">Compensated TOD vs Raw 3:1 • amber if wind/QNH/temp shift &gt; 5 NM</div>
+            <div class="hero-main" id="imDev">--<span class="hero-unit">FT</span></div>
+            <div class="hero-caption" id="imCaption">vs planned profile</div>
           </div>
           <div class="hero-sub-list">
             <div class="hero-sub-row">
-              <span class="k">Raw 3:1 (ΔAlt/1000 × 3)</span>
-              <span class="v" id="heroRaw3to1">--.- NM</span>
+              <span class="k" id="imDhK">Δh to cross ADMUS</span>
+              <span class="v" id="imDh">--- ft</span>
             </div>
-            <div class="delta-note" id="heroDeltaBreakdown">Computing variance...</div>
+            <div class="hero-sub-row">
+              <span class="k">Required V/S</span>
+              <span class="v cyan" id="imVs">--- fpm</span>
+            </div>
+            <div class="hero-sub-row">
+              <span class="k">Required Gradient</span>
+              <span class="v" id="imGrad">--- ft/NM</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1061,7 +1090,7 @@
       const TAN_3_DEG = Math.tan(3 * Math.PI / 180);
       const VS_FACTOR = FT_PER_NM / 60; // 101.2686
       const GS_DOT_DEG = 0.35;  // ILS GS: 1 dot ≈ 0.35° (full scale 0.7°)
-      const ENV_AMBER_NM = 5.0; // Wind/QNH/temp shift that makes the 3:1 rule unreliable
+      const ON_PROFILE_FT = 150; // ± tolerance shown as ON PROFILE
 
       const DEFAULT_STATE = {
         wptName: 'ADMUS',
@@ -1079,7 +1108,10 @@
         spdLimit: 250,       // KIAS below 10,000 ft (0 = no limit)
         crossSpd: 200,       // KIAS at the fix (e.g. flap manoeuvre speed)
         decelRate: 10,       // kt per NM, level idle
-        transLevel: 100      // FL (switch STD -> local QNH)
+        transLevel: 100,     // FL (switch STD -> local QNH)
+        imDist: 40,          // Immediate calc: NM to waypoint
+        imGs: 300,           // Immediate calc: ground speed (kt)
+        imAlt: 15000         // Immediate calc: present altitude (ft)
       };
 
       let state = loadState();
@@ -1464,9 +1496,48 @@
       }
 
       // =========================================================================
+      // IMMEDIATE Δ-HEIGHT (present position vs planned profile and the fix)
+      // =========================================================================
+      // Planned-profile altitude at a distance from threshold, read from the
+      // computed segments (same path as drawn on the VSD).
+      function profileAltAt(r, distFromThrNm) {
+        if (!r.valid) return null;
+        if (distFromThrNm >= r.todFromThrNm) return r.cruiseAlt;
+        if (distFromThrNm <= r.fixDist) return r.targetAlt;
+        for (const seg of r.segments) {
+          if (distFromThrNm <= seg.startDistFromThr && distFromThrNm >= seg.endDistFromThr) {
+            const span = seg.startDistFromThr - seg.endDistFromThr;
+            const f = span > 0 ? (seg.startDistFromThr - distFromThrNm) / span : 1;
+            return seg.altStart + (seg.altEnd - seg.altStart) * f;
+          }
+        }
+        return r.targetAlt;
+      }
+
+      function computeImmediate(r, s) {
+        const dist = Math.max(0.1, Number(s.imDist) || 0.1);
+        const gs = Math.max(30, Number(s.imGs) || 30);
+        const alt = Number(s.imAlt) || 0;
+
+        const dhToFix = alt - r.targetAlt;                      // + = must descend
+        const timeMin = dist / gs * 60;
+        const reqVsFpm = dhToFix / timeMin;                     // + = descent rate
+        const reqGradFtNm = dhToFix / dist;
+        const reqFpaDeg = Math.atan(reqGradFtNm / FT_PER_NM) * 180 / Math.PI;
+
+        const planAlt = profileAltAt(r, r.fixDist + dist);
+        const devFt = planAlt === null ? null : alt - planAlt;  // + = high
+        // Track miles to absorb a deviation on a 3° path (temperature-corrected)
+        const devNm = devFt === null ? null : (devFt * r.tempFactor) / (FT_PER_NM * TAN_3_DEG);
+
+        return { dist, gs, alt, dhToFix, timeMin, reqVsFpm, reqGradFtNm, reqFpaDeg, planAlt, devFt, devNm };
+      }
+
+      // =========================================================================
       // VERTICAL SITUATION DISPLAY (INLINE SVG)
       // =========================================================================
       let lastVsdResult = null;
+      let lastImmediate = null;
 
       function renderVsd(r) {
         const svg = document.getElementById('vsdSvg');
@@ -1493,7 +1564,8 @@
 
         // Uncompensated 3° reference top distance from threshold
         const refTopFromThrNm = r.fixDist + ((r.cruiseAlt - r.targetAlt) / (FT_PER_NM * TAN_3_DEG));
-        const maxDistRaw = Math.max(r.todFromThrNm, refTopFromThrNm, r.fixDist + 10);
+        const nowDistFromThr = lastImmediate ? r.fixDist + lastImmediate.dist : 0;
+        const maxDistRaw = Math.max(r.todFromThrNm, refTopFromThrNm, r.fixDist + 10, Math.min(nowDistFromThr, 300));
         const maxDist = Math.ceil((maxDistRaw * 1.12) / 10) * 10;
 
         const maxAltRaw = Math.max(r.cruiseAlt, 10000);
@@ -1639,6 +1711,19 @@
           <text x="${(fixBoxX + fixBoxW / 2).toFixed(1)}" y="${(fixBoxY + 13).toFixed(1)}" text-anchor="middle" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10" font-weight="700">${fixLabel}</text>
         `);
 
+        // Present position (Immediate Δ-Height inputs)
+        const im = lastImmediate;
+        if (im) {
+          const pDist = r.fixDist + im.dist;
+          if (pDist <= maxDist && im.alt <= maxAlt) {
+            const px = xOf(pDist), py = yOf(im.alt);
+            out.push(`
+              <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="none" stroke="#e879f9" stroke-width="2"/>
+              <line x1="${(px - 10).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(px + 10).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#e879f9" stroke-width="1.5"/>
+              <text x="${(px + 10).toFixed(1)}" y="${(py - 9).toFixed(1)}" fill="#e879f9" stroke="#070b12" stroke-width="4" paint-order="stroke" font-family="ui-monospace, monospace" font-size="10" font-weight="700">NOW ${im.devFt === null ? '' : (Math.abs(im.devFt) <= ON_PROFILE_FT ? 'ON PROFILE' : `${Math.abs(Math.round(im.devFt)).toLocaleString()} FT ${im.devFt > 0 ? 'HIGH' : 'LOW'}`)}</text>`);
+          }
+        }
+
         svg.innerHTML = out.join('');
       }
 
@@ -1657,6 +1742,9 @@
         document.getElementById('transLevel').value = state.transLevel;
         document.getElementById('crossSpd').value = state.crossSpd;
         document.getElementById('descSpd').value = state.descSpd;
+        document.getElementById('imDist').value = state.imDist;
+        document.getElementById('imGs').value = state.imGs;
+        document.getElementById('imAlt').value = state.imAlt;
         document.getElementById('spdLimit').value = state.spdLimit;
         document.getElementById('decelRate').value = state.decelRate;
         document.getElementById('qnhHpa').value = state.qnhHpa;
@@ -1753,18 +1841,36 @@
         document.getElementById('heroTodFromThr').textContent = r.valid ? `${r.todFromThrNm.toFixed(1)} NM` : '--.- NM';
         document.getElementById('heroFpa').textContent = r.valid ? `${r.effectiveFpaDeg.toFixed(2)}°` : '--.--°';
 
-        // Hero Card 3: 3:1 Rule Quick Check
-        const deltaEl = document.getElementById('heroDeltaNm');
-        if (r.valid) {
-          const sign = r.varianceNm >= 0 ? '+' : '−';
-          deltaEl.innerHTML = `${sign}${Math.abs(r.varianceNm).toFixed(1)}<span class="hero-unit">NM</span>`;
-          deltaEl.className = 'hero-main ' + (Math.abs(r.conditionsShiftNm) > ENV_AMBER_NM ? 'amber' : 'cyan');
+        // Hero Card 3: Immediate Δ-Height
+        const im = computeImmediate(r, state);
+        lastImmediate = im;
+        document.getElementById('imBadge').textContent = `TO ${r.wpt}`;
+        document.getElementById('imDhK').textContent = `Δh to cross ${r.wpt}`;
+        const devEl = document.getElementById('imDev');
+        const capEl = document.getElementById('imCaption');
+        if (im.devFt === null) {
+          devEl.innerHTML = `---<span class="hero-unit">FT</span>`;
+          devEl.className = 'hero-main red';
+          capEl.textContent = 'No valid profile (check cruise altitude)';
+        } else if (Math.abs(im.devFt) <= ON_PROFILE_FT) {
+          devEl.innerHTML = `ON<span class="hero-unit">PROFILE</span>`;
+          devEl.className = 'hero-main green';
+          capEl.textContent = `Within ±${ON_PROFILE_FT} ft of planned ${Math.round(im.planAlt).toLocaleString()} ft`;
         } else {
-          deltaEl.innerHTML = `--.-<span class="hero-unit">NM</span>`;
-          deltaEl.className = 'hero-main red';
+          devEl.innerHTML = `${Math.abs(Math.round(im.devFt)).toLocaleString()}<span class="hero-unit">FT ${im.devFt > 0 ? 'HIGH' : 'LOW'}</span>`;
+          devEl.className = 'hero-main ' + (Math.abs(im.devFt) > 1000 ? 'red' : 'amber');
+          capEl.textContent = `Planned ${Math.round(im.planAlt).toLocaleString()} ft here • ≈${Math.abs(im.devNm).toFixed(1)} NM on a 3° path`;
         }
-        document.getElementById('heroRaw3to1').textContent = `${r.rawThreeToOneNm.toFixed(1)} NM`;
-        document.getElementById('heroDeltaBreakdown').textContent = r.valid ? r.deltaReasonText : 'Cruise altitude below target fix';
+        const dh = Math.round(im.dhToFix);
+        document.getElementById('imDh').textContent = dh >= 0
+          ? `${dh.toLocaleString()} ft ↓`
+          : `${Math.abs(dh).toLocaleString()} ft ↑ (below)`;
+        document.getElementById('imVs').textContent = dh > 0
+          ? `−${Math.round(im.reqVsFpm).toLocaleString()} fpm`
+          : 'level / climb';
+        const gradEl = document.getElementById('imGrad');
+        gradEl.textContent = dh > 0 ? `${Math.round(im.reqGradFtNm)} ft/NM (${im.reqFpaDeg.toFixed(2)}°)` : '—';
+        gradEl.className = 'v ' + (im.reqFpaDeg > 3.5 ? 'amber' : '');
 
         // Render VSD SVG
         renderVsd(r);
@@ -1778,7 +1884,7 @@
         updateUI();
       });
 
-      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'descSpd', 'spdLimit', 'crossSpd', 'decelRate', 'transLevel'].forEach(id => {
+      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'imDist', 'imGs', 'imAlt', 'descSpd', 'spdLimit', 'crossSpd', 'decelRate', 'transLevel'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           const val = parseFloat(el.value);
@@ -1820,7 +1926,7 @@
         }).observe(document.getElementById('vsdCanvas'));
       }
 
-      window.HtCalcFixEngine = { compute };
+      window.HtCalcFixEngine = { compute, computeImmediate };
 
       syncInputsFromState();
       updateUI();
