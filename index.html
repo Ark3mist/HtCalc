@@ -514,7 +514,7 @@
     /* 3 Hero Output Cards */
     .hero-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
       gap: 12px;
     }
 
@@ -678,15 +678,29 @@
     .assumptions-body ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #94a3b8; }
     .assumptions-body li { margin-bottom: 6px; }
     .assumptions-body b { color: #cbd5e1; }
-    .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    .mini-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-    .mini-field > span:first-child { font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .input-wrap.mini { min-height: 34px; }
-    .input-wrap.mini input { font-size: 14px; padding: 0 6px; }
-    .input-wrap.mini .input-unit { padding: 0 5px; font-size: 9px; }
-    .input-wrap.mini input { -moz-appearance: textfield; appearance: textfield; }
-    .input-wrap.mini input::-webkit-inner-spin-button,
-    .input-wrap.mini input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .plan-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .plan-k { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 3px; }
+    .im-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .im-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .im-field > span:first-child { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-muted); }
+    .im-card .hero-main { font-size: 40px; }
+    .im-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+    .im-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .im-stat-k { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .im-stat-v { font-family: var(--font-mono); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+    .im-stat-v.cyan { color: var(--efis-cyan); }
+    .im-stat-v.amber { color: var(--efis-amber-bright); }
+    .im-stat-sub { display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
+    .im-field input { -moz-appearance: textfield; appearance: textfield; }
+    .im-field input::-webkit-inner-spin-button,
+    .im-field input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    @media (max-width: 520px) {
+      .im-inputs, .im-stats { gap: 6px; }
+      .im-field .input-wrap input { padding: 0 8px; font-size: 15px; }
+      .im-field .input-unit { padding: 0 6px; }
+      .im-stat-v { font-size: 15px; }
+      .im-card .hero-main { font-size: 34px; }
+    }
   </style>
 </head>
 <body>
@@ -941,22 +955,29 @@
       <!-- Inline Warnings -->
       <div class="warnings-stack" id="warningsContainer" role="alert" aria-live="polite"></div>
 
-      <!-- 3 Hero Output Cards -->
+      <!-- Hero Output Cards: Plan (target + TOD) | Immediate Δ-Height -->
       <div class="hero-grid">
-        <!-- Card 1: Target at [Waypoint] -->
+        <!-- Card 1: Plan — Target at waypoint + TOD from threshold -->
         <div class="hero-card">
           <div class="hero-label">
-            <span id="heroTargetTitle">TARGET AT ADMUS</span>
+            <span>DESCENT PLAN</span>
             <span style="font-family: var(--font-mono); color: var(--efis-green-bright);">3° ILS</span>
           </div>
-          <div>
-            <div class="hero-main" id="heroTargetAlt">4,776<span class="hero-unit">FT</span></div>
-            <div class="hero-caption" id="heroTargetSub">Required crossing altitude at 15.0 NM</div>
+          <div class="plan-pair">
+            <div>
+              <div class="plan-k" id="heroTargetTitle">TARGET AT ADMUS</div>
+              <div class="hero-main" id="heroTargetAlt">4,826<span class="hero-unit">FT</span></div>
+            </div>
+            <div>
+              <div class="plan-k">TOD FROM THR</div>
+              <div class="hero-main cyan" id="heroTodFromThr">--.-<span class="hero-unit">NM</span></div>
+            </div>
           </div>
+          <div class="hero-caption" id="heroTargetSub">Indicated crossing altitude at 15.0 NM</div>
           <div class="hero-sub-list">
             <div class="hero-sub-row">
               <span class="k">Formula</span>
-              <span class="v green" id="heroTargetFormula">15.0 × 318.4 + 0</span>
+              <span class="v green" id="heroTargetFormula">15.0 × 318.4 + 50 TCH + 0</span>
             </div>
             <div class="hero-sub-row">
               <span class="k" id="heroTargetBasisK">Temp Correction</span>
@@ -966,64 +987,46 @@
               <span class="k">True ΔH to Lose</span>
               <span class="v" id="heroTrueDeltaH">30,224 ft</span>
             </div>
-          </div>
-        </div>
-
-        <!-- Card 2: TOD Distance -->
-        <div class="hero-card">
-          <div class="hero-label">
-            <span>TOD DISTANCE</span>
-            <span style="font-family: var(--font-mono); color: var(--efis-cyan);" id="heroTodBadge">BEFORE ADMUS</span>
-          </div>
-          <div>
-            <div class="hero-main cyan" id="heroTodBeforeFix">--.-<span class="hero-unit">NM</span></div>
-            <div class="hero-caption" id="heroTodCaption">Start descent before ADMUS</div>
-          </div>
-          <div class="hero-sub-list">
-            <div class="hero-sub-row">
-              <span class="k">Total Dist from THR</span>
-              <span class="v green" id="heroTodFromThr">--.- NM</span>
-            </div>
             <div class="hero-sub-row">
               <span class="k">Effective FPA</span>
-              <span class="v cyan" id="heroFpa">2.75°</span>
+              <span class="v cyan" id="heroFpa">--.--°</span>
             </div>
           </div>
         </div>
 
-        <!-- Card 3: Immediate Δ-Height -->
-        <div class="hero-card">
+        <!-- Card 2: Immediate Δ-Height -->
+        <div class="hero-card im-card">
           <div class="hero-label">
             <span>IMMEDIATE Δ HEIGHT</span>
             <span style="font-family: var(--font-mono); color: var(--efis-magenta);" id="imBadge">TO ADMUS</span>
           </div>
-          <div class="mini-grid">
-            <label class="mini-field"><span>DIST TO WPT</span>
-              <span class="input-wrap mini"><input type="number" id="imDist" value="40" step="1" min="0.1" max="300" inputmode="decimal" /><span class="input-unit">NM</span></span>
+          <div class="im-inputs">
+            <label class="im-field"><span>DIST TO WPT</span>
+              <span class="input-wrap"><input type="number" id="imDist" value="40" step="1" min="0.1" max="300" inputmode="decimal" /><span class="input-unit">NM</span></span>
             </label>
-            <label class="mini-field"><span>GROUND SPD</span>
-              <span class="input-wrap mini"><input type="number" id="imGs" value="300" step="5" min="60" max="700" inputmode="numeric" /><span class="input-unit">KT</span></span>
+            <label class="im-field"><span>GROUND SPEED</span>
+              <span class="input-wrap"><input type="number" id="imGs" value="300" step="5" min="60" max="700" inputmode="numeric" /><span class="input-unit">KT</span></span>
             </label>
-            <label class="mini-field"><span>ALTITUDE</span>
-              <span class="input-wrap mini"><input type="number" id="imAlt" value="15000" step="100" min="0" max="60000" inputmode="numeric" /><span class="input-unit">FT</span></span>
+            <label class="im-field"><span>ALTITUDE</span>
+              <span class="input-wrap"><input type="number" id="imAlt" value="15000" step="100" min="0" max="60000" inputmode="numeric" /><span class="input-unit">FT</span></span>
             </label>
           </div>
           <div>
             <div class="hero-main" id="imDev">--<span class="hero-unit">FT</span></div>
             <div class="hero-caption" id="imCaption">vs planned profile</div>
           </div>
-          <div class="hero-sub-list">
-            <div class="hero-sub-row">
-              <span class="k" id="imDhK">Δh to cross ADMUS</span>
-              <span class="v" id="imDh">--- ft</span>
+          <div class="im-stats">
+            <div class="im-stat">
+              <span class="im-stat-k" id="imDhK">Δh TO ADMUS</span>
+              <span class="im-stat-v" id="imDh">--- ft</span>
             </div>
-            <div class="hero-sub-row">
-              <span class="k">Required V/S</span>
-              <span class="v cyan" id="imVs">--- fpm</span>
+            <div class="im-stat">
+              <span class="im-stat-k">REQ V/S</span>
+              <span class="im-stat-v cyan" id="imVs">--- fpm</span>
             </div>
-            <div class="hero-sub-row">
-              <span class="k">Required Gradient</span>
-              <span class="v" id="imGrad">--- ft/NM</span>
+            <div class="im-stat">
+              <span class="im-stat-k">REQ GRADIENT</span>
+              <span class="im-stat-v" id="imGrad">---</span>
             </div>
           </div>
         </div>
@@ -1833,19 +1836,16 @@
         document.getElementById('heroTrueDeltaH').textContent = r.valid ? `${Math.round(r.trueDeltaH).toLocaleString()} ft` : '---';
 
         // Hero Card 2: TOD Distance
-        document.getElementById('heroTodBadge').textContent = `BEFORE ${r.wpt}`;
-        document.getElementById('heroTodBeforeFix').innerHTML = r.valid
-          ? `${r.todBeforeFixNm.toFixed(1)}<span class="hero-unit">NM</span>`
+        document.getElementById('heroTodFromThr').innerHTML = r.valid
+          ? `${r.todFromThrNm.toFixed(1)}<span class="hero-unit">NM</span>`
           : `--.-<span class="hero-unit">NM</span>`;
-        document.getElementById('heroTodCaption').textContent = `Start descent before ${r.wpt}`;
-        document.getElementById('heroTodFromThr').textContent = r.valid ? `${r.todFromThrNm.toFixed(1)} NM` : '--.- NM';
         document.getElementById('heroFpa').textContent = r.valid ? `${r.effectiveFpaDeg.toFixed(2)}°` : '--.--°';
 
         // Hero Card 3: Immediate Δ-Height
         const im = computeImmediate(r, state);
         lastImmediate = im;
         document.getElementById('imBadge').textContent = `TO ${r.wpt}`;
-        document.getElementById('imDhK').textContent = `Δh to cross ${r.wpt}`;
+        document.getElementById('imDhK').textContent = `Δh TO ${r.wpt}`;
         const devEl = document.getElementById('imDev');
         const capEl = document.getElementById('imCaption');
         if (im.devFt === null) {
@@ -1862,15 +1862,17 @@
           capEl.textContent = `Planned ${Math.round(im.planAlt).toLocaleString()} ft here • ≈${Math.abs(im.devNm).toFixed(1)} NM on a 3° path`;
         }
         const dh = Math.round(im.dhToFix);
-        document.getElementById('imDh').textContent = dh >= 0
-          ? `${dh.toLocaleString()} ft ↓`
-          : `${Math.abs(dh).toLocaleString()} ft ↑ (below)`;
-        document.getElementById('imVs').textContent = dh > 0
-          ? `−${Math.round(im.reqVsFpm).toLocaleString()} fpm`
+        document.getElementById('imDh').innerHTML = dh >= 0
+          ? `${dh.toLocaleString()}<span class="im-stat-sub">ft to lose</span>`
+          : `${Math.abs(dh).toLocaleString()}<span class="im-stat-sub">ft below</span>`;
+        document.getElementById('imVs').innerHTML = dh > 0
+          ? `−${Math.round(im.reqVsFpm).toLocaleString()}<span class="im-stat-sub">fpm</span>`
           : 'level / climb';
         const gradEl = document.getElementById('imGrad');
-        gradEl.textContent = dh > 0 ? `${Math.round(im.reqGradFtNm)} ft/NM (${im.reqFpaDeg.toFixed(2)}°)` : '—';
-        gradEl.className = 'v ' + (im.reqFpaDeg > 3.5 ? 'amber' : '');
+        gradEl.innerHTML = dh > 0
+          ? `${im.reqFpaDeg.toFixed(1)}°<span class="im-stat-sub">${Math.round(im.reqGradFtNm)} ft/NM</span>`
+          : '—';
+        gradEl.className = 'im-stat-v ' + (im.reqFpaDeg > 3.5 ? 'amber' : '');
 
         // Render VSD SVG
         renderVsd(r);
