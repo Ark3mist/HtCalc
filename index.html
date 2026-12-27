@@ -768,6 +768,15 @@
     .wpt-lib-row select:focus { outline: none; border-color: var(--border-focus); }
     .btn.btn-sm { min-height: 34px; padding: 0 12px; font-size: 12px; }
     .btn.btn-del { color: var(--efis-red-bright); border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.08); }
+    /* Chart altitude constraint type (AT / A / B) */
+    .alt-type { display: flex; align-items: center; gap: 2px; padding: 0 4px; background: rgba(255, 255, 255, 0.02); border-left: 1px solid var(--border-subtle); }
+    .alt-type button {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--text-muted);
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; min-width: 24px; height: 26px; padding: 0 4px;
+      border-radius: 4px; cursor: pointer;
+    }
+    .alt-type button.active { color: var(--bg-panel); background: var(--efis-cyan); }
+    .alt-type button:not(.active):hover { color: var(--text-primary); border-color: var(--border-strong); }
   </style>
 </head>
 <body>
@@ -856,11 +865,15 @@
             <div class="field">
               <div class="field-label-row">
                 <label for="chartedAlt">Chart Alt</label>
-                <span class="field-hint">0 = NONE</span>
+                <span class="field-hint" id="chartedTypeHint">0 = NONE</span>
               </div>
               <div class="input-wrap" id="wrapCharted">
                 <input type="number" id="chartedAlt" value="0" step="100" min="0" max="20000" inputmode="numeric" />
-                <span class="input-unit">FT</span>
+                <span class="alt-type" role="group" aria-label="Chart altitude constraint type">
+                  <button type="button" data-ctype="AT" title="At">AT</button>
+                  <button type="button" data-ctype="A" title="At or above">A</button>
+                  <button type="button" data-ctype="B" title="At or below">B</button>
+                </span>
               </div>
             </div>
 
@@ -1189,6 +1202,7 @@
         thrElev: 0,
         tch: 50,
         chartedAlt: 0,       // 0 = no charted constraint entered
+        chartedType: 'A',    // 'AT' | 'A' (at or above) | 'B' (at or below)
         cruiseAlt: 35000,
         cruiseWind: 0,       // + Headwind, - Tailwind (at cruise level)
         surfWind: 0,         // + Headwind, - Tailwind (at threshold)
@@ -1363,6 +1377,7 @@
         const decelPathDeg = Math.max(0.5, Math.min(2.5, Number(s.decelPathDeg) || 1.5));
         const tch = Math.max(0, Number(s.tch) || 0);
         const chartedAlt = Math.max(0, Number(s.chartedAlt) || 0);
+        const chartedType = ['AT', 'A', 'B'].includes(s.chartedType) ? s.chartedType : 'A';
         const transLevel = Math.max(1, Number(s.transLevel) || 100);
         const transLevelFt = transLevel * 100;
 
@@ -1409,12 +1424,24 @@
         const gsIndicatedAlt = Math.round(thrElev + isaGsHeight / tempFactor);
         const tempCorrFt = gsIndicatedAlt - Math.round(thrElev + isaGsHeight);
 
-        //    Charted minimum: cold-corrected below ISA, never reduced when warm.
+        //    Charted constraint:
+        //      A  (at or above): floor, cold-corrected below ISA, never reduced when warm.
+        //      AT (at):          the target itself, cold-corrected below ISA.
+        //      B  (at or below): ceiling, flown as charted (no temperature correction).
         const chartedMinIndicated = chartedAlt > 0
           ? Math.round(thrElev + Math.max(0, chartedAlt - thrElev) / Math.min(1, tempFactor))
           : 0;
-        const chartedGoverns = chartedMinIndicated > gsIndicatedAlt;
-        const targetAlt = chartedGoverns ? chartedMinIndicated : gsIndicatedAlt;
+        let chartedGoverns = false;
+        let targetAlt = gsIndicatedAlt;
+        if (chartedAlt > 0) {
+          if (chartedType === 'A' && chartedMinIndicated > gsIndicatedAlt) {
+            chartedGoverns = true; targetAlt = chartedMinIndicated;
+          } else if (chartedType === 'B' && chartedAlt < gsIndicatedAlt) {
+            chartedGoverns = true; targetAlt = Math.round(chartedAlt);
+          } else if (chartedType === 'AT') {
+            chartedGoverns = true; targetAlt = chartedMinIndicated;
+          }
+        }
 
         //    Where the target sits relative to the true 3° glide path (+ above / − below)
         const trueHeightAtFix = (targetAlt - thrElev) * tempFactor;
@@ -1456,11 +1483,23 @@
           });
         }
 
-        if (chartedGoverns) {
+        if (chartedGoverns && chartedType === 'A') {
           warnings.push({
             level: 'amber',
-            title: 'CHARTED ALTITUDE GOVERNS',
-            msg: `3° path altitude (${gsIndicatedAlt.toLocaleString()} ft) is below the charted minimum${tempFactor < 1 ? ' (cold-corrected)' : ''} of ${chartedMinIndicated.toLocaleString()} ft. Target raised to charted.`
+            title: 'CHART ALT (A) GOVERNS',
+            msg: `3° path altitude (${gsIndicatedAlt.toLocaleString()} ft) is below the charted at-or-above ${chartedAlt.toLocaleString()}A${tempFactor < 1 ? ` (cold-corrected ${chartedMinIndicated.toLocaleString()} ft)` : ''}. Target raised to ${targetAlt.toLocaleString()} ft.`
+          });
+        } else if (chartedGoverns && chartedType === 'B') {
+          warnings.push({
+            level: 'amber',
+            title: 'CHART ALT (B) GOVERNS',
+            msg: `3° path altitude (${gsIndicatedAlt.toLocaleString()} ft) is above the charted at-or-below ${chartedAlt.toLocaleString()}B. Target lowered to ${targetAlt.toLocaleString()} ft — ~${Math.abs(Math.round(gsDevFt))} ft (${Math.abs(gsDevDots).toFixed(1)} dot) below the 3° path, GS capture from below.`
+          });
+        } else if (chartedGoverns && chartedType === 'AT' && Math.abs(gsDevDots) > 0.5 && gsDevDots < 0) {
+          warnings.push({
+            level: 'amber',
+            title: 'CHART ALT (AT) BELOW 3° PATH',
+            msg: `Crossing ${wpt} at ${targetAlt.toLocaleString()} ft places you ~${Math.abs(Math.round(gsDevFt))} ft (${Math.abs(gsDevDots).toFixed(1)} dot) below the 3° path. Expect GS capture from below.`
           });
         }
 
@@ -1678,6 +1717,8 @@
           tch,
           chartedAlt,
           chartedGoverns,
+          chartedType,
+          chartedMinIndicated,
           gsIndicatedAlt,
           tempCorrFt,
           gsDevFt,
@@ -2027,6 +2068,9 @@
         document.getElementById('surfWind').value = state.surfWind;
         document.getElementById('tch').value = state.tch;
         document.getElementById('chartedAlt').value = state.chartedAlt;
+        document.querySelectorAll('.alt-type button').forEach(b => {
+          b.classList.toggle('active', b.dataset.ctype === (state.chartedType || 'A'));
+        });
         document.getElementById('transLevel').value = state.transLevel;
         document.getElementById('crossSpd').value = state.crossSpd;
         document.getElementById('descSpd').value = state.descSpd;
@@ -2107,6 +2151,9 @@
         document.getElementById('wrapCruiseWind').classList.toggle('warn', r.cruiseWind < -100);
         document.getElementById('wrapSurfWind').classList.toggle('warn', r.surfWind < -10);
         document.getElementById('wrapCharted').classList.toggle('warn', r.chartedGoverns);
+        document.getElementById('chartedTypeHint').textContent = r.chartedAlt > 0
+          ? `${Math.round(r.chartedAlt)}${r.chartedType === 'AT' ? '' : r.chartedType} • ${r.chartedType === 'A' ? 'AT/ABOVE' : r.chartedType === 'B' ? 'AT/BELOW' : 'AT'}`
+          : '0 = NONE';
 
         // Warnings
         document.getElementById('warningsContainer').innerHTML = r.warnings.map(w => `
@@ -2222,6 +2269,14 @@
         applyTheme();
         saveState();
         if (lastVsdResult) renderVsd(lastVsdResult);
+      });
+
+      document.querySelectorAll('.alt-type button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.chartedType = btn.dataset.ctype;
+          syncInputsFromState();
+          updateUI();
+        });
       });
 
       document.getElementById('btnWptSave').addEventListener('click', () => {
