@@ -247,7 +247,7 @@
 
     /* Balanced columns: the VSD grows to fill the right column; the last input
        panel stretches if the right column is the taller one. */
-    .inputs-column > .panel:last-child { flex: 1 1 auto; }
+    .inputs-column > .panel.grow { flex: 1 1 auto; }
     .vsd-panel { flex: 1 1 auto; display: flex; flex-direction: column; }
     .vsd-panel .vsd-wrap { flex: 1 1 auto; display: flex; flex-direction: column; }
     .vsd-canvas { position: relative; flex: 1 1 auto; min-height: 340px; }
@@ -742,11 +742,9 @@
     .inputs-column .seg-toggle button { padding-top: 8px; padding-bottom: 8px; }
     .inputs-column .env-strip { margin-top: 10px; padding: 7px 10px; }
     .inputs-column .wpt-input { font-size: 16px; }
-    .field-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     @media (max-width: 480px) {
       .inputs-column .field-grid { grid-template-columns: 1fr 1fr; }
-      .field-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .inputs-column .field label { font-size: 11.5px; }
+        .inputs-column .field label { font-size: 11.5px; }
       .inputs-column .field-hint { font-size: 9.5px; }
     }
 
@@ -777,6 +775,27 @@
     }
     .alt-type button.active { color: var(--bg-panel); background: var(--efis-cyan); }
     .alt-type button:not(.active):hover { color: var(--text-primary); border-color: var(--border-strong); }
+    /* Collapsible boxes */
+    .box-toggle {
+      appearance: none; flex: none; width: 30px; height: 30px; margin: -6px -6px -6px 0; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-input); color: var(--text-primary);
+      font-family: var(--font-mono); font-size: 18px; font-weight: 700; line-height: 1;
+    }
+    .box-toggle:hover { border-color: var(--efis-cyan); }
+    .box-toggle:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+    .panel-title { flex: 1 1 auto; min-width: 0; white-space: normal; }
+    .hero-label > span:first-child { flex: 1 1 auto; }
+    .collapsed > :not(.panel-header):not(.hero-label) { display: none !important; }
+    .collapsed > .panel-header { border-bottom: none; }
+    .collapsed.vsd-panel { flex: none; }
+    .hero-grid.stacked { grid-template-columns: minmax(0, 1fr); }
+    @media (min-width: 1081px) {
+      /* Inputs run across the top when one column would otherwise be left mostly empty */
+      .container.wide { grid-template-columns: minmax(0, 1fr); }
+      .container.wide .inputs-column { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+    }
+    @media (max-width: 520px) { .vsd-panel .panel-header .field-hint { display: none; } }
   </style>
 </head>
 <body>
@@ -808,7 +827,7 @@
     <section class="inputs-column" aria-label="Flight Inputs">
 
       <!-- TARGET FIX (ANCHOR) -->
-      <div class="panel">
+      <div class="panel" data-box="fix">
         <div class="panel-header">
           <h2 class="panel-title"><span class="dot green"></span>Target Fix (Anchor)</h2>
           <span class="field-hint" id="anchorRateHint">318.4 FT/NM</span>
@@ -903,14 +922,14 @@
       </div>
 
       <!-- CURRENT / DESCENT STATE -->
-      <div class="panel">
+      <div class="panel" data-box="state">
         <div class="panel-header">
           <h2 class="panel-title"><span class="dot"></span>Current / Descent State</h2>
           <span class="field-hint" id="cruiseFlHint">FL350</span>
         </div>
         <div class="panel-body">
           <div class="field-grid">
-            <div class="field">
+            <div class="field span-2">
               <div class="field-label-row">
                 <label for="cruiseAlt">Cruise Alt</label>
                 <span class="field-hint" id="altToLoseHint">ΔH 30,224 FT</span>
@@ -918,17 +937,6 @@
               <div class="input-wrap" id="wrapCruiseAlt">
                 <input type="number" id="cruiseAlt" value="35000" step="500" min="0" max="60000" inputmode="numeric" />
                 <span class="input-unit">FT</span>
-              </div>
-            </div>
-
-            <div class="field">
-              <div class="field-label-row">
-                <label for="surfTemp">Afld Temp</label>
-                <span class="field-hint" id="isaDevHint">ISA +0°C</span>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="surfTemp" value="15" step="1" min="-65" max="60" inputmode="numeric" />
-                <span class="input-unit">°C</span>
               </div>
             </div>
 
@@ -956,22 +964,22 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="cruiseWind">Cruise Wind</label>
-                <span class="field-hint" id="cruiseWindHint">CALM</span>
+                <label for="rwyTrk">Rwy Trk/Hdg</label>
+                <span class="field-hint">MAG</span>
               </div>
-              <div class="input-wrap" id="wrapCruiseWind">
-                <input type="number" id="cruiseWind" value="0" step="5" min="-250" max="250" inputmode="numeric" />
-                <span class="input-unit">KT</span>
+              <div class="input-wrap" id="wrapRwyTrk">
+                <input type="number" id="rwyTrk" placeholder="325" step="1" min="1" max="360" inputmode="numeric" />
+                <span class="input-unit">DEG</span>
               </div>
             </div>
 
             <div class="field">
               <div class="field-label-row">
-                <label for="surfWind">Surface Wind</label>
+                <label for="surfWindTxt">Surface Wind</label>
                 <span class="field-hint" id="surfWindHint">CALM</span>
               </div>
               <div class="input-wrap" id="wrapSurfWind">
-                <input type="number" id="surfWind" value="0" step="5" min="-100" max="100" inputmode="numeric" />
+                <input type="text" id="surfWindTxt" placeholder="330/5" maxlength="7" autocomplete="off" spellcheck="false" inputmode="numeric" />
                 <span class="input-unit">KT</span>
               </div>
             </div>
@@ -997,8 +1005,6 @@
                 <span class="input-unit">FL</span>
               </div>
             </div>
-
-
           </div>
 
           <div class="env-strip">
@@ -1019,13 +1025,13 @@
       </div>
 
       <!-- FMC DES FORECASTS helper -->
-      <div class="panel">
+      <div class="panel" data-box="fmc">
         <div class="panel-header">
           <h2 class="panel-title"><span class="dot"></span>FMC DES Forecasts</h2>
           <span class="field-hint" id="fcSourceHint">ENTER CRZ SAT</span>
         </div>
         <div class="panel-body">
-          <div class="field-grid three">
+          <div class="field-grid">
             <div class="field">
               <div class="field-label-row">
                 <label for="cruiseSat">Crz SAT</label>
@@ -1036,23 +1042,14 @@
                 <span class="input-unit">°C</span>
               </div>
             </div>
+
             <div class="field">
               <div class="field-label-row">
-                <label for="midFl">Mid Lvl</label>
-                <span class="field-hint">OPT</span>
+                <label for="surfTemp">Landing SAT</label>
+                <span class="field-hint" id="isaDevHint">ISA +0°C</span>
               </div>
               <div class="input-wrap">
-                <input type="number" id="midFl" placeholder="100" step="10" min="10" max="450" inputmode="numeric" />
-                <span class="input-unit">FL</span>
-              </div>
-            </div>
-            <div class="field">
-              <div class="field-label-row">
-                <label for="midTemp">Mid Temp</label>
-                <span class="field-hint" id="midTempHint">OPT</span>
-              </div>
-              <div class="input-wrap">
-                <input type="number" id="midTemp" placeholder="—" step="1" min="-90" max="50" inputmode="numeric" />
+                <input type="number" id="surfTemp" value="15" placeholder="ATIS" step="1" min="-65" max="60" inputmode="numeric" />
                 <span class="input-unit">°C</span>
               </div>
             </div>
@@ -1078,7 +1075,7 @@
       <!-- Hero Output Cards: Plan (target + TOD) | Immediate Δ-Height -->
       <div class="hero-grid">
         <!-- Card 1: Plan — Target at waypoint + TOD from threshold -->
-        <div class="hero-card">
+        <div class="hero-card" data-box="plan">
           <div class="hero-label">
             <span>DESCENT PLAN</span>
             <span style="font-family: var(--font-mono); color: var(--efis-green-bright);">3° ILS</span>
@@ -1089,7 +1086,7 @@
               <div class="hero-main" id="heroTargetAlt">4,826<span class="hero-unit">FT</span></div>
             </div>
             <div>
-              <div class="plan-k">TOD FROM THR</div>
+              <div class="plan-k">TOD FROM THR (NIL WIND)</div>
               <div class="hero-main cyan" id="heroTodFromThr">--.-<span class="hero-unit">NM</span></div>
             </div>
           </div>
@@ -1114,7 +1111,7 @@
         </div>
 
         <!-- Card 2: Immediate Δ-Height -->
-        <div class="hero-card im-card">
+        <div class="hero-card im-card" data-box="immediate">
           <div class="hero-label">
             <span>IMMEDIATE Δ HEIGHT</span>
             <span style="font-family: var(--font-mono); color: var(--efis-magenta);" id="imBadge">TO ADMUS</span>
@@ -1152,7 +1149,7 @@
       </div>
 
       <!-- Vertical Situation Display (Side-View Profile — Inline SVG) -->
-      <div class="panel vsd-panel">
+      <div class="panel vsd-panel" data-box="vsd">
         <div class="panel-header">
           <h2 class="panel-title"><span class="dot green"></span>VERTICAL SITUATION DISPLAY (SIDE-VIEW PROFILE)</h2>
           <span class="field-hint">NM FROM THR vs ALT (FT)</span>
@@ -1204,8 +1201,8 @@
         chartedAlt: 0,       // 0 = no charted constraint entered
         chartedType: 'A',    // 'AT' | 'A' (at or above) | 'B' (at or below)
         cruiseAlt: 35000,
-        cruiseWind: 0,       // + Headwind, - Tailwind (at cruise level)
-        surfWind: 0,         // + Headwind, - Tailwind (at threshold)
+        rwyTrk: null,        // runway track/heading (deg magnetic); null = not entered
+        surfWindTxt: '',     // surface wind "DDD/SS" (deg magnetic / kt); blank = calm
         qnhHpa: 1013,
         surfTemp: 15,
         descSpd: 280,        // KIAS from TOD
@@ -1214,8 +1211,6 @@
         decelPathDeg: 1.5,   // flight-path angle while decelerating (continuous descent)
         transLevel: 100,     // FL (switch STD -> local QNH)
         cruiseSat: null,     // °C at cruise (PROGRESS page); null = not entered
-        midFl: null,         // optional mid-descent level (FL)
-        midTemp: null,       // optional temperature at mid level (°C)
         imRwyDist: 55,       // Immediate calc: NM to runway (FMC distance to RWY)
         imGs: 300,           // Immediate calc: ground speed (kt)
         imAlt: '150'         // Immediate calc: altitude entry; ≤3 digits = hundreds of ft (FL)
@@ -1240,6 +1235,8 @@
             delete merged.transAlt;
             delete merged.decelBuffer;
             delete merged.decelRate;
+            // Removed inputs (old surface wind was a component without a direction)
+            ['cruiseWind', 'surfWind', 'midFl', 'midTemp'].forEach(k => delete merged[k]);
             delete merged.anchorMode;
             if (merged.theme !== 'light' && merged.theme !== 'dark') merged.theme = 'dark';
             // Migrate immediate-calc distance to waypoint -> distance to runway
@@ -1250,15 +1247,11 @@
             if (typeof merged.imAlt === 'number') merged.imAlt = String(merged.imAlt);
             return merged;
           }
-          // Migrate v1 (single wind component) -> v2 (cruise + surface wind)
+          // Migrate v1 state (its single wind component has no direction, so it is dropped)
           const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
           if (!legacy) return cloneDefaults();
           const old = JSON.parse(legacy);
           const migrated = Object.assign(cloneDefaults(), old);
-          if (typeof old.windComp === 'number') {
-            migrated.cruiseWind = old.windComp;
-            migrated.surfWind = 0;
-          }
           delete migrated.windComp;
           delete migrated.decelBuffer;
           delete migrated.anchorMode;
@@ -1359,14 +1352,27 @@
       // =========================================================================
       // FIX-ANCHORED BACKWARD TOD ENGINE
       // =========================================================================
+      // Surface wind entry "DDD/SS" (also DDDSS); blank = calm.
+      function parseWind(raw) {
+        const str = String(raw == null ? '' : raw).trim();
+        if (str === '') return { valid: true, dir: 0, spd: 0 };
+        const m = str.match(/^(\d{1,3})\/(\d{1,3})$/) || str.match(/^(\d{3})(\d{1,3})$/);
+        if (!m || Number(m[1]) > 360) return { valid: false, dir: 0, spd: 0 };
+        return { valid: true, dir: Number(m[1]), spd: Number(m[2]) };
+      }
+
       function compute(s) {
         const warnings = [];
         const wpt = (s.wptName || '').trim().toUpperCase() || 'FIX';
         const fixDist = Math.max(0.5, Number(s.fixDist) || 0.5);
         const thrElev = Number(s.thrElev) || 0;
         const cruiseAlt = Number(s.cruiseAlt) || 0;
-        const cruiseWind = Number(s.cruiseWind) || 0; // + HW, - TW
-        const surfWind = Number(s.surfWind) || 0;     // + HW, - TW
+        const wind = parseWind(s.surfWindTxt);
+        const rwyTrkNum = s.rwyTrk === null || s.rwyTrk === undefined || s.rwyTrk === '' ? NaN : Number(s.rwyTrk);
+        const rwyTrk = rwyTrkNum >= 0 && rwyTrkNum <= 360 ? rwyTrkNum : null;
+        const windAngle = wind.valid && rwyTrk !== null ? (wind.dir - rwyTrk) * Math.PI / 180 : null;
+        const surfWind = windAngle === null ? 0 : wind.spd * Math.cos(windAngle);   // + HW, - TW
+        const crossWind = windAngle === null ? 0 : wind.spd * Math.sin(windAngle);  // + from right, - from left
         const qnhHpa = Number(s.qnhHpa) || 1013;
         const surfTemp = Number.isFinite(Number(s.surfTemp)) ? Number(s.surfTemp) : 15;
         const crossSpd = Math.max(100, Math.min(350, Number(s.crossSpd) || 200));
@@ -1381,14 +1387,6 @@
         const transLevel = Math.max(1, Number(s.transLevel) || 100);
         const transLevelFt = transLevel * 100;
 
-        // Linear wind profile: surface wind at threshold -> cruise wind at cruise level
-        function windAt(altFt) {
-          const span = cruiseAlt - thrElev;
-          if (span <= 0) return surfWind;
-          const f = Math.max(0, Math.min(1, (altFt - thrElev) / span));
-          return surfWind + (cruiseWind - surfWind) * f;
-        }
-
         // 1. Environment Corrections
         const paOffsetFt = qnhToPaOffsetFt(qnhHpa);
         const qnhApplied = cruiseAlt >= transLevelFt;
@@ -1399,16 +1397,12 @@
         const tempFactor = Math.max(0.70, Math.min(1.30, 1 + 0.004 * isaDevC));
 
         // FMC DES FORECASTS: average descent ISA deviation from cruise SAT,
-        // optional mid-level temperature, and airfield temperature.
+        // and landing SAT.
         const isaC = (altFt) => isaTempK(altFt) - 273.15;
         const numOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
         const cruiseSat = numOrNull(s.cruiseSat);
-        const midFl = numOrNull(s.midFl);
-        const midTemp = numOrNull(s.midTemp);
         const todDev = cruiseSat === null ? null : cruiseSat - isaC(cruiseAlt);
-        const midDev = (midFl === null || midTemp === null) ? null : midTemp - isaC(midFl * 100);
-        const fcPoints = [todDev, midDev, isaDevC].filter(v => v !== null);
-        const fcAvgDev = fcPoints.reduce((a, b) => a + b, 0) / fcPoints.length;
+        const fcAvgDev = todDev === null ? isaDevC : (todDev + isaDevC) / 2;
         const fmcIsaDev = Math.round(fcAvgDev);
         // Without a cruise SAT the descent uses the airfield deviation (previous behaviour);
         // with it, the same rounded value the pilot enters in the FMC.
@@ -1467,19 +1461,11 @@
           });
         }
 
-        if (cruiseWind < -100) {
-          warnings.push({
-            level: 'amber',
-            title: 'STRONG TAILWIND',
-            msg: `Cruise tailwind component is ${Math.abs(cruiseWind)} kt (> 100 kt). Verify sign convention (+ HW / − TW).`
-          });
-        }
-
         if (surfWind < -10) {
           warnings.push({
             level: 'amber',
             title: 'SURFACE TAILWIND',
-            msg: `Surface tailwind ${Math.abs(surfWind)} kt exceeds 10 kt. Check aircraft/runway tailwind limits and landing distance.`
+            msg: `Surface tailwind ${Math.abs(surfWind).toFixed(0)} kt on track ${rwyTrk}° exceeds 10 kt. Check aircraft/runway tailwind limits and landing distance.`
           });
         }
 
@@ -1549,7 +1535,6 @@
         }
 
         let todBeforeFixNm = 0;
-        let pureWindDeltaNm = 0;
         let pureDecelDeltaNm = 0;
 
         // Profile segments for VSD plotting (stored in chronological TOD -> Fix order)
@@ -1583,11 +1568,8 @@
             const dH_true = Math.max(0, (altTop - altBot) * kTrue);
             const midAlt = (altTop + altBot) * 0.5;
             const tas = kiasToTas(iasKt, midAlt, descIsaDev);
-            const gs = Math.max(40, tas - windAt(midAlt));
-            const stillAirNm = dH_true / ENERGY_FT_PER_NM;
-            const distNm = stillAirNm * (gs / tas);
-            pureWindDeltaNm += (distNm - stillAirNm);
-            return { type: 'descent', altStart: altTop, altEnd: altBot, distNm, tas, gs, ias: iasKt };
+            const distNm = dH_true / ENERGY_FT_PER_NM;
+            return { type: 'descent', altStart: altTop, altEnd: altBot, distNm, tas, ias: iasKt };
           }
 
           // Decelerating leg that ENDS at altBot; returns the leg and its start altitude.
@@ -1601,11 +1583,8 @@
             const airNm = ((altTop - altBot) * kTrue + keFt) / ENERGY_FT_PER_NM;
             const midAlt = (altTop + altBot) * 0.5;
             const tas = kiasToTas((iasHi + iasLo) / 2, midAlt, descIsaDev);
-            const gs = Math.max(40, tas - windAt(midAlt));
-            const distNm = airNm * (gs / tas);
             pureDecelDeltaNm += keFt / ENERGY_FT_PER_NM;
-            pureWindDeltaNm += (distNm - airNm);
-            return { leg: { type, altStart: altTop, altEnd: altBot, distNm, tas, gs, keFt, airNm }, altTop };
+            return { leg: { type, altStart: altTop, altEnd: altBot, distNm: airNm, tas, keFt, airNm }, altTop };
           }
 
           // Build backwards from the fix, then reverse into TOD -> fix order.
@@ -1675,11 +1654,8 @@
         const stillAirBaroBaseNm = valid ? rawBaroDeltaH / (FT_PER_NM * TAN_3_DEG) : 0;
         const geometryDeltaNm = valid ? stillAirBaroBaseNm - rawThreeToOneNm : 0;
         const envDeltaNm = valid ? stillAirTrueBaseNm - stillAirBaroBaseNm : 0;
-        const conditionsShiftNm = pureWindDeltaNm + envDeltaNm;
+        const conditionsShiftNm = envDeltaNm;
         const reasons = [];
-        if (Math.abs(pureWindDeltaNm) >= 0.15) {
-          reasons.push(`${pureWindDeltaNm > 0 ? 'Tailwind' : 'Headwind'} ${pureWindDeltaNm >= 0 ? '+' : '−'}${Math.abs(pureWindDeltaNm).toFixed(1)} NM`);
-        }
         if (Math.abs(pureDecelDeltaNm) >= 0.15) {
           reasons.push(`Decel +${pureDecelDeltaNm.toFixed(1)} NM`);
         }
@@ -1699,8 +1675,11 @@
           targetAlt,
           ftPerNm,
           cruiseAlt,
-          cruiseWind,
           surfWind,
+          crossWind,
+          wind,
+          rwyTrk,
+          rwyTrkValid: rwyTrk !== null || Number.isNaN(rwyTrkNum),
           qnhHpa,
           qnhApplied,
           transLevel,
@@ -1730,8 +1709,6 @@
           isaDevC,
           tempFactor,
           todDev,
-          midDev,
-          midFl,
           fcAvgDev,
           fmcIsaDev,
           descIsaDev,
@@ -2064,8 +2041,7 @@
         document.getElementById('fixDist').value = state.fixDist;
         document.getElementById('thrElev').value = state.thrElev;
         document.getElementById('cruiseAlt').value = state.cruiseAlt;
-        document.getElementById('cruiseWind').value = state.cruiseWind;
-        document.getElementById('surfWind').value = state.surfWind;
+        document.getElementById('surfWindTxt').value = state.surfWindTxt;
         document.getElementById('tch').value = state.tch;
         document.getElementById('chartedAlt').value = state.chartedAlt;
         document.querySelectorAll('.alt-type button').forEach(b => {
@@ -2075,7 +2051,7 @@
         document.getElementById('crossSpd').value = state.crossSpd;
         document.getElementById('descSpd').value = state.descSpd;
         document.getElementById('imRwyDist').value = state.imRwyDist;
-        ['cruiseSat', 'midFl', 'midTemp'].forEach(id => {
+        ['cruiseSat', 'rwyTrk'].forEach(id => {
           document.getElementById(id).value = state[id] === null || state[id] === undefined ? '' : state[id];
         });
         document.getElementById('imGs').value = state.imGs;
@@ -2101,9 +2077,14 @@
           ? `ΔH ${Math.round(r.rawBaroDeltaH).toLocaleString()} FT`
           : 'INVALID ΔH';
 
-        const windTxt = (w) => Math.abs(w) < 0.5 ? '+HW / −TW' : (w > 0 ? `${Math.round(w)} KT HW` : `${Math.round(Math.abs(w))} KT TW`);
-        document.getElementById('cruiseWindHint').textContent = windTxt(r.cruiseWind);
-        document.getElementById('surfWindHint').textContent = windTxt(r.surfWind);
+        const hw = Math.round(r.surfWind), xw = Math.round(r.crossWind);
+        document.getElementById('surfWindHint').textContent = !r.wind.valid ? 'DDD/SS'
+          : r.wind.spd === 0 ? 'CALM'
+          : r.rwyTrk === null ? 'ENTER RWY TRK'
+          : `${Math.abs(hw)}${hw < 0 ? 'TW' : 'HW'} ${Math.abs(xw)}XW${xw > 0 ? ' R' : xw < 0 ? ' L' : ''}`;
+        document.getElementById('wrapSurfWind').classList.toggle('invalid', !r.wind.valid);
+        document.getElementById('wrapRwyTrk').classList.toggle('invalid', !r.rwyTrkValid);
+        document.getElementById('wrapRwyTrk').classList.toggle('warn', r.rwyTrk === null && r.wind.spd > 0);
         document.getElementById('transLevelHint').textContent = r.qnhApplied ? 'CRUISE = FL' : 'CRUISE = ALT';
         document.getElementById('crossSpdHint').textContent = `FROM ${r.vDescLow} KT`;
         document.getElementById('decelDistHint').textContent = r.preFixDecelAirNm > 0 ? `${r.preFixDecelAirNm.toFixed(1)} NM IN DES` : 'NO DECEL';
@@ -2127,20 +2108,18 @@
         const sgn = (v, d = 0) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}`;
         const isaAt = (ft) => (ft <= 36089.24 ? 15 - 0.0019812 * ft : -56.5);
         document.getElementById('cruiseSatHint').textContent = `ISA ${sgn(isaAt(r.cruiseAlt))}`;
-        document.getElementById('midTempHint').textContent = r.midFl !== null ? `ISA ${sgn(isaAt(r.midFl * 100))}` : 'OPT';
         document.getElementById('cduTl').textContent = `FL${String(Math.round(state.transLevel)).padStart(3, '0')}`;
         const qnhTxt = `${Math.round(r.qnhHpa)}`;
         const devTxt = r.todDev === null ? '<span class="cdu-pending">---</span>' : `${sgn(r.fmcIsaDev)}°C`;
         document.getElementById('cduDevQnh').innerHTML = `${devTxt}/${qnhTxt}`;
         document.getElementById('cduQnhIn').textContent = `${r.qnhInHg.toFixed(2)} IN`;
         const parts = [];
-        if (r.todDev !== null) parts.push(`TOD ${sgn(r.todDev, 1)}`);
-        if (r.midDev !== null) parts.push(`FL${String(r.midFl).padStart(3, '0')} ${sgn(r.midDev, 1)}`);
-        parts.push(`AFLD ${sgn(r.isaDevC, 1)}`);
+        if (r.todDev !== null) parts.push(`CRZ ${sgn(r.todDev, 1)}`);
+        parts.push(`LDG ${sgn(r.isaDevC, 1)}`);
         document.getElementById('cduCalc').textContent = r.todDev === null
-          ? `Enter cruise SAT (PROGRESS page). TOD now uses AFLD ${sgn(r.isaDevC, 1)}°C.`
+          ? `Enter cruise SAT (PROGRESS page). TOD now uses landing ${sgn(r.isaDevC, 1)}°C.`
           : `${parts.join(' • ')} → AVG ${sgn(r.fcAvgDev, 1)}°C (TOD uses ${sgn(r.fmcIsaDev)})`;
-        document.getElementById('fcSourceHint').textContent = r.todDev === null ? 'ENTER CRZ SAT' : (r.midDev !== null ? '3-POINT AVG' : '2-POINT AVG');
+        document.getElementById('fcSourceHint').textContent = r.todDev === null ? 'ENTER CRZ SAT' : 'CRZ + LDG AVG';
         tempEl.className = 'env-stat-val ' + (r.isaDevC <= -15 ? 'amber' : '');
 
         document.getElementById('statFinalVs').textContent = `−${Math.round(r.finalVsFpm)} fpm`;
@@ -2148,7 +2127,6 @@
         // Input validation states
         document.getElementById('wrapCruiseAlt').classList.toggle('invalid', !r.valid);
         document.getElementById('wrapQnh').classList.toggle('invalid', r.qnhHpa < 950 || r.qnhHpa > 1050);
-        document.getElementById('wrapCruiseWind').classList.toggle('warn', r.cruiseWind < -100);
         document.getElementById('wrapSurfWind').classList.toggle('warn', r.surfWind < -10);
         document.getElementById('wrapCharted').classList.toggle('warn', r.chartedGoverns);
         document.getElementById('chartedTypeHint').textContent = r.chartedAlt > 0
@@ -2231,7 +2209,7 @@
       // EVENT LISTENERS (Live Recalculation on Every Change)
       // =========================================================================
       // Optional inputs: blank = not entered
-      ['cruiseSat', 'midFl', 'midTemp'].forEach(id => {
+      ['cruiseSat', 'rwyTrk'].forEach(id => {
         document.getElementById(id).addEventListener('input', (e) => {
           const raw = e.target.value.trim();
           const val = parseFloat(raw);
@@ -2240,6 +2218,13 @@
           else return;
           updateUI();
         });
+      });
+
+      // Numeric keypads have no "/": insert it once a 4th digit follows the direction
+      document.getElementById('surfWindTxt').addEventListener('input', (e) => {
+        if (/^\d{4,}$/.test(e.target.value)) e.target.value = `${e.target.value.slice(0, 3)}/${e.target.value.slice(3)}`;
+        state.surfWindTxt = e.target.value;
+        updateUI();
       });
 
       document.getElementById('imAlt').addEventListener('input', (e) => {
@@ -2253,7 +2238,7 @@
         renderLibrary();
       });
 
-      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'cruiseWind', 'surfWind', 'qnhHpa', 'surfTemp', 'imRwyDist', 'imGs', 'descSpd', 'spdLimit', 'crossSpd', 'decelPathDeg', 'transLevel'].forEach(id => {
+      ['fixDist', 'thrElev', 'tch', 'chartedAlt', 'cruiseAlt', 'qnhHpa', 'surfTemp', 'imRwyDist', 'imGs', 'descSpd', 'spdLimit', 'crossSpd', 'decelPathDeg', 'transLevel'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           const val = parseFloat(el.value);
@@ -2338,6 +2323,48 @@
           rafId = requestAnimationFrame(() => { if (lastVsdResult) renderVsd(lastVsdResult); });
         }).observe(document.getElementById('vsdCanvas'));
       }
+
+      // Collapsible boxes: − collapses, + expands; remembered on this device
+      const COLLAPSE_KEY = 'htcalc_collapsed_v1';
+      const boxes = [...document.querySelectorAll('[data-box]')];
+      let collapsedBoxes = [];
+      try {
+        const savedBoxes = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '[]');
+        if (Array.isArray(savedBoxes)) collapsedBoxes = savedBoxes;
+      } catch (e) {}
+
+      function applyCollapse() {
+        const isCollapsed = (id) => collapsedBoxes.includes(id);
+        boxes.forEach(box => {
+          const off = isCollapsed(box.dataset.box);
+          const btn = box.querySelector('.box-toggle');
+          box.classList.toggle('collapsed', off);
+          btn.textContent = off ? '+' : '−';
+          btn.setAttribute('aria-expanded', String(!off));
+          btn.setAttribute('aria-label', `${off ? 'Expand' : 'Collapse'} ${btn.dataset.title}`);
+        });
+        const inputs = boxes.filter(b => b.closest('.inputs-column'));
+        const open = inputs.filter(b => !isCollapsed(b.dataset.box));
+        inputs.forEach(b => b.classList.toggle('grow', b === open[open.length - 1]));
+        document.querySelector('.container').classList.toggle('wide', open.length === 0 || isCollapsed('vsd'));
+        document.querySelector('.hero-grid').classList.toggle('stacked', isCollapsed('plan') !== isCollapsed('immediate'));
+      }
+
+      boxes.forEach(box => {
+        const header = box.querySelector('.panel-header, .hero-label');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'box-toggle';
+        btn.dataset.title = header.firstElementChild.textContent.trim();
+        btn.addEventListener('click', () => {
+          const id = box.dataset.box;
+          collapsedBoxes = collapsedBoxes.includes(id) ? collapsedBoxes.filter(x => x !== id) : [...collapsedBoxes, id];
+          try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsedBoxes)); } catch (e) {}
+          applyCollapse();
+        });
+        header.appendChild(btn);
+      });
+      applyCollapse();
 
       window.HtCalcFixEngine = { compute, computeImmediate };
 
