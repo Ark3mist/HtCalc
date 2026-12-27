@@ -953,7 +953,7 @@
 
             <div class="field">
               <div class="field-label-row">
-                <label for="spdLimit">Limit &lt;10,000</label>
+                <label for="spdLimit">Spd &lt;10000</label>
                 <span class="field-hint" id="spdLimitHint">0 = NONE</span>
               </div>
               <div class="input-wrap" id="wrapSpdLimit">
@@ -2271,7 +2271,7 @@
         if (lib[name] && !confirm(`Overwrite saved waypoint ${name} with the current parameters?`)) return;
         lib[name] = Object.assign(snapshotParams(), { wptName: name, savedAt: new Date().toISOString() });
         if (!writeLibrary(lib)) { flashStatus('SAVE FAILED'); return; }
-        renderLibrary(name);
+        renderLibrary('');   // back to the heading, so the same waypoint can be picked again
         flashStatus(`SAVED ${name}`);
       });
 
@@ -2289,7 +2289,7 @@
         state = Object.assign(cloneDefaults(), params, keep);
         syncInputsFromState();
         updateUI();
-        renderLibrary(name);
+        renderLibrary('');   // back to the heading, so the same waypoint can be picked again
         flashStatus(`LOADED ${name}`);
       });
 
